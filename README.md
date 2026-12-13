@@ -43,7 +43,7 @@ Na página de [releases](https://github.com/Ald3b4r4n/Nephalem/releases/latest):
   do APK no Android).
 
 ### Painel de trapaças (dentro do jogo, somente single player)
-Abra com **Insert** ou **F10**, ou toque/clique no botão **NEPHALEM** no canto superior direito.
+Abra com **Insert** ou **F10**, ou toque/clique no botão **NEPHALEM** no topo central.
 **Tab** troca de aba e **Esc** fecha.
 - **Itens**: todos os itens base e únicos do jogo, com busca e categorias. Clique para criar o
   item normal; clique direito (ou toque longo) para criar uma versão mágica.

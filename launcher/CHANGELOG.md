@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.1
+- Android: corrige as cores com os filtros FSR/Nitidez/CRT (vermelho e azul trocados,
+  imagem azulada).
+- Botão NEPHALEM do painel de trapaças movido para o topo central da tela (no Android o
+  canto direito fica sob o menu de toque) e maior em telas de toque.
+
 ## 1.0.0
 - Launcher novo para Windows e Android (Kotlin + Compose), com tela Sobre e atualização
   automática pelo GitHub Releases.

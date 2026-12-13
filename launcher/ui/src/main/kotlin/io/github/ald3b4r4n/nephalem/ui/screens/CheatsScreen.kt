@@ -65,10 +65,10 @@ fun CheatsScreen(state: AppState, wide: Boolean) {
                         Text("Como abrir", style = MaterialTheme.typography.titleMedium)
                         Text(
                             if (desktop) {
-                                "Pressione Insert ou F10, ou clique no botão NEPHALEM no canto superior direito da tela. " +
+                                "Pressione Insert ou F10, ou clique no botão NEPHALEM no topo central da tela. " +
                                     "Tab troca de aba e Esc fecha."
                             } else {
-                                "Toque no botão NEPHALEM no canto superior direito da tela. Toque longo em um item gera a versão mágica; " +
+                                "Toque no botão NEPHALEM no topo central da tela. Toque longo em um item gera a versão mágica; " +
                                     "arraste a lista para rolar."
                             },
                             style = MaterialTheme.typography.bodyMedium,

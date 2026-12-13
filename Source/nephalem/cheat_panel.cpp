@@ -138,9 +138,15 @@ constexpr UiFlags Font = UiFlags::FontSize12;
 
 Rectangle ToggleButtonRect()
 {
+	// Top center: the right corner is taken by the touch menu panel on Android.
+#ifdef __ANDROID__
+	const int w = 110;
+	const int h = 26;
+#else
 	const int w = 78;
 	const int h = 18;
-	return { { gnScreenWidth - w - 6, 6 }, { w, h } };
+#endif
+	return { { (gnScreenWidth - w) / 2, 4 }, { w, h } };
 }
 
 Rectangle PanelRect()

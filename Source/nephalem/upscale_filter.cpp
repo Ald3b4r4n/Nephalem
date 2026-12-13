@@ -235,11 +235,14 @@ uniform sampler2D uTex;
 uniform vec2 uInSize;
 uniform vec2 uOutSize;
 uniform float uCon;
+uniform float uSwapRB;
+// The GLES2 renderer of SDL stores ARGB textures as RGBA bytes and swizzles in its own shader.
+vec4 TEX(vec2 uv) { vec4 c = texture2D(uTex, uv); return uSwapRB > 0.5 ? c.bgra : c; }
 )";
 
 // AMD FSR 1.0 EASU (Edge Adaptive Spatial Upsampling), 12-tap, scalar port.
 constexpr const char *EasuSource = R"(
-vec3 T(vec2 p) { return texture2D(uTex, (p + 0.5) / uInSize).rgb; }
+vec3 T(vec2 p) { return TEX((p + 0.5) / uInSize).rgb; }
 float L(vec3 c) { return c.b * 0.5 + (c.r * 0.5 + c.g); }
 
 void easuSet(inout vec2 dir, inout float len, float w, float lA, float lB, float lC, float lD, float lE) {
@@ -339,7 +342,7 @@ void main() {
 
 // AMD FSR 1.0 RCAS (Robust Contrast Adaptive Sharpening). uInSize = size of the texture being sharpened.
 constexpr const char *RcasSource = R"(
-vec3 S(vec2 p) { return texture2D(uTex, (p + 0.5) / uInSize).rgb; }
+vec3 S(vec2 p) { return TEX((p + 0.5) / uInSize).rgb; }
 void main() {
 	vec2 p = floor(vUV * uInSize);
 	vec3 b = S(p + vec2(0.0, 1.0));
@@ -360,7 +363,7 @@ void main() {
 
 constexpr const char *BilinearSource = R"(
 void main() {
-	gl_FragColor = vec4(texture2D(uTex, vUV).rgb, 1.0);
+	gl_FragColor = vec4(TEX(vUV).rgb, 1.0);
 }
 )";
 
@@ -372,7 +375,7 @@ void main() {
 	vec2 range = 0.5 - 0.5 / scale;
 	vec2 dist = fract(texel) - 0.5;
 	vec2 f = (dist - clamp(dist, -range, range)) * scale + 0.5;
-	gl_FragColor = vec4(texture2D(uTex, (floor(texel) + f) / uInSize).rgb, 1.0);
+	gl_FragColor = vec4(TEX((floor(texel) + f) / uInSize).rgb, 1.0);
 }
 )";
 
@@ -384,7 +387,7 @@ void main() {
 	vec2 range = 0.5 - 0.5 / scale;
 	vec2 dist = fract(texel) - 0.5;
 	vec2 f = (dist - clamp(dist, -range, range)) * scale + 0.5;
-	vec3 col = texture2D(uTex, (floor(texel) + f) / uInSize).rgb;
+	vec3 col = TEX((floor(texel) + f) / uInSize).rgb;
 	float s = sin(3.14159265 * fract(texel.y));
 	float scan = mix(0.62, 1.0, s * s);
 	float m = mod(floor(gl_FragCoord.x), 3.0);
@@ -403,6 +406,7 @@ struct Program {
 	GLint inSize = -1;
 	GLint outSize = -1;
 	GLint con = -1;
+	GLint swapRB = -1;
 };
 
 Program progEasu, progRcas, progBilinear, progSharpPixels, progCrt;
@@ -459,6 +463,7 @@ bool BuildProgram(Program &program, const char *fragmentBody)
 	program.inSize = gl.GetUniformLocation(program.id, "uInSize");
 	program.outSize = gl.GetUniformLocation(program.id, "uOutSize");
 	program.con = gl.GetUniformLocation(program.id, "uCon");
+	program.swapRB = gl.GetUniformLocation(program.id, "uSwapRB");
 	return true;
 }
 
@@ -597,7 +602,7 @@ constexpr GLfloat QuadPos[] = { -1.F, -1.F, 1.F, -1.F, -1.F, 1.F, 1.F, 1.F };
 constexpr GLfloat QuadUvSource[] = { 0.F, 1.F, 1.F, 1.F, 0.F, 0.F, 1.F, 0.F };
 constexpr GLfloat QuadUvUpright[] = { 0.F, 0.F, 1.F, 0.F, 0.F, 1.F, 1.F, 1.F };
 
-void DrawPass(const Program &program, const GLfloat *uvs, float inW, float inH, float outW, float outH, float con)
+void DrawPass(const Program &program, const GLfloat *uvs, float inW, float inH, float outW, float outH, float con, bool swapRB = false)
 {
 	gl.UseProgram(program.id);
 	if (program.tex >= 0)
@@ -608,6 +613,8 @@ void DrawPass(const Program &program, const GLfloat *uvs, float inW, float inH, 
 		gl.Uniform2f(program.outSize, outW, outH);
 	if (program.con >= 0)
 		gl.Uniform1f(program.con, con);
+	if (program.swapRB >= 0)
+		gl.Uniform1f(program.swapRB, swapRB ? 1.F : 0.F);
 	gl.VertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, QuadPos);
 	gl.VertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 0, uvs);
 	gl.EnableVertexAttribArray(0);
@@ -670,6 +677,11 @@ bool PresentWithUpscaleFilter(SDL_Renderer *renderer, SDL_Texture *texture)
 		glFailed = true;
 		return false;
 	}
+	// Red/blue swizzle needed when sampling an ARGB texture of the GLES2 renderer directly.
+	Uint32 texFormat = 0;
+	SDL_QueryTexture(texture, &texFormat, nullptr, nullptr, nullptr);
+	const bool swapRB = isGles && (texFormat == SDL_PIXELFORMAT_ARGB8888 || texFormat == SDL_PIXELFORMAT_RGB888);
+
 	GLint srcTex = 0;
 	gl.GetIntegerv(GL_TEXTURE_BINDING_2D, &srcTex);
 	GLint oldMin = 0;
@@ -696,7 +708,7 @@ bool PresentWithUpscaleFilter(SDL_Renderer *renderer, SDL_Texture *texture)
 			gl.Viewport(0, 0, dstW, dstH);
 			gl.ActiveTexture(GL_TEXTURE0);
 			gl.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(srcTex));
-			DrawPass(filter == UpscaleFilter::Fsr ? progEasu : progBilinear, QuadUvSource, static_cast<float>(inW), static_cast<float>(inH), static_cast<float>(dstW), static_cast<float>(dstH), con);
+			DrawPass(filter == UpscaleFilter::Fsr ? progEasu : progBilinear, QuadUvSource, static_cast<float>(inW), static_cast<float>(inH), static_cast<float>(dstW), static_cast<float>(dstH), con, swapRB);
 			// Pass 2: RCAS to the screen.
 			gl.BindFramebuffer(GL_FRAMEBUFFER, screenFbo);
 			gl.Viewport(dstX, dstY, dstW, dstH);
@@ -708,7 +720,7 @@ bool PresentWithUpscaleFilter(SDL_Renderer *renderer, SDL_Texture *texture)
 		gl.Viewport(dstX, dstY, dstW, dstH);
 		gl.ActiveTexture(GL_TEXTURE0);
 		gl.BindTexture(GL_TEXTURE_2D, static_cast<GLuint>(srcTex));
-		DrawPass(filter == UpscaleFilter::Crt ? progCrt : progSharpPixels, QuadUvSource, static_cast<float>(inW), static_cast<float>(inH), static_cast<float>(dstW), static_cast<float>(dstH), con);
+		DrawPass(filter == UpscaleFilter::Crt ? progCrt : progSharpPixels, QuadUvSource, static_cast<float>(inW), static_cast<float>(inH), static_cast<float>(dstW), static_cast<float>(dstH), con, swapRB);
 	}
 
 	// Restore the SDL texture's sampling state.
