@@ -66,8 +66,11 @@ fun NephalemApp(state: AppState) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Night)) {
             val wide = maxWidth >= 760.dp
             val compactHeight = maxHeight < 520.dp
+            // No celular em pé a arte entra inteira na tela inicial, como uma pintura sob o título.
+            val heroInline = !wide && !compactHeight
+            val sharpBackground = current == Screen.HOME && !heroInline
 
-            // Arte de fundo: nítida na tela inicial, desfocada nas demais.
+            // Arte de fundo: nítida na tela inicial larga, desfocada (só ambiência) nos demais casos.
             if (hero != null) {
                 Image(
                     hero,
@@ -75,11 +78,12 @@ fun NephalemApp(state: AppState) {
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxSize()
-                        .then(if (current == Screen.HOME) Modifier else Modifier.blur(18.dp).alpha(0.35f)),
+                        .then(if (sharpBackground) Modifier else Modifier.blur(18.dp).alpha(0.35f)),
                 )
             }
             Box(Modifier.fillMaxSize().background(Brand.heroScrim))
-            if (current != Screen.HOME) Box(Modifier.fillMaxSize().background(Color(0xAA0B0607)))
+            if (!sharpBackground) Box(Modifier.fillMaxSize().background(Color(0xAA0B0607)))
+            if (current == Screen.HOME && heroInline) Box(Modifier.fillMaxSize().background(Brand.skyGlow))
 
             val content: @Composable (Modifier) -> Unit = { mod ->
                 AnimatedContent(
@@ -89,7 +93,7 @@ fun NephalemApp(state: AppState) {
                     label = "screen",
                 ) { screen ->
                     when (screen) {
-                        Screen.HOME -> HomeScreen(state, wide = wide, compactHeight = compactHeight)
+                        Screen.HOME -> HomeScreen(state, wide = wide, compactHeight = compactHeight, hero = if (heroInline) hero else null)
                         Screen.GRAPHICS -> GraphicsScreen(state, wide = wide)
                         Screen.CHEATS -> CheatsScreen(state, wide = wide)
                         Screen.ABOUT -> AboutScreen(state)

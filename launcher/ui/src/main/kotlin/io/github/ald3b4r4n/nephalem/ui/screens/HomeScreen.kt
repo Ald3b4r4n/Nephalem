@@ -3,6 +3,9 @@ package io.github.ald3b4r4n.nephalem.ui.screens
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -39,13 +42,21 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ald3b4r4n.nephalem.core.GameEdition
@@ -63,19 +74,23 @@ import io.github.ald3b4r4n.nephalem.ui.theme.Brand
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun HomeScreen(state: AppState, wide: Boolean, compactHeight: Boolean) {
+fun HomeScreen(state: AppState, wide: Boolean, compactHeight: Boolean, hero: ImageBitmap? = null) {
     val settings by state.settings.collectAsState()
     val data by state.data.collectAsState()
     val import by state.import.collectAsState()
     val update by state.updater.state.collectAsState()
     val icon = remember { state.platform.imageResource("nephalem.png") }
 
-    Box(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val screenWidth = maxWidth
         Column(
             Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = if (wide) 48.dp else 20.dp, vertical = if (compactHeight) 12.dp else 28.dp),
+                .padding(
+                    horizontal = if (wide) 48.dp else 20.dp,
+                    vertical = if (hero != null) 12.dp else if (compactHeight) 12.dp else 28.dp,
+                ),
             horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally,
         ) {
             // Aviso de atualização no topo
@@ -92,42 +107,26 @@ fun HomeScreen(state: AppState, wide: Boolean, compactHeight: Boolean) {
                 Spacer(Modifier.height(16.dp))
             }
 
-            Spacer(Modifier.height(if (compactHeight) 0.dp else if (wide) 40.dp else 24.dp))
+            if (hero != null) {
+                // Celular em pé: título sobre o céu e a arte inteira logo abaixo, apagando-se no fundo.
+                HeroHeader(hero, screenWidth) { TitleBlock(wide) }
+                Spacer(Modifier.height(4.dp))
+            } else {
+                Spacer(Modifier.height(if (compactHeight) 0.dp else if (wide) 40.dp else 24.dp))
 
-            if (!wide && icon != null && !compactHeight) {
-                Image(
-                    icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(112.dp).shadow(24.dp, RoundedCornerShape(24.dp), spotColor = Brand.Ember).clip(RoundedCornerShape(24.dp)),
-                )
-                Spacer(Modifier.height(16.dp))
+                if (!wide && icon != null && !compactHeight) {
+                    Image(
+                        icon,
+                        contentDescription = null,
+                        modifier = Modifier.size(112.dp).shadow(24.dp, RoundedCornerShape(24.dp), spotColor = Brand.Ember).clip(RoundedCornerShape(24.dp)),
+                    )
+                    Spacer(Modifier.height(16.dp))
+                }
+
+                TitleBlock(wide)
+
+                Spacer(Modifier.height(if (compactHeight) 16.dp else 32.dp))
             }
-
-            Text(
-                "NEPHALEM",
-                style = TextStyle(
-                    brush = Brush.verticalGradient(listOf(Brand.GoldLight, Brand.Gold, Brand.GoldDark)),
-                    fontSize = if (wide) 76.sp else 48.sp,
-                    fontWeight = FontWeight.Black,
-                    fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
-                    letterSpacing = if (wide) 10.sp else 6.sp,
-                    shadow = Shadow(Brand.Ember.copy(alpha = 0.8f), blurRadius = 28f),
-                ),
-                textAlign = if (wide) TextAlign.Start else TextAlign.Center,
-            )
-            Text(
-                tr("As trevas de Tristram, remasterizadas.", "The darkness of Tristram, remastered.", "Las tinieblas de Tristram, remasterizadas."),
-                style = MaterialTheme.typography.titleMedium,
-                color = Color(0xFFE9D8CF),
-                textAlign = if (wide) TextAlign.Start else TextAlign.Center,
-            )
-            Text(
-                tr("Baseado no DevilutionX · FSR 1.0 · Painel de trapaças", "Based on DevilutionX · FSR 1.0 · Cheat panel", "Basado en DevilutionX · FSR 1.0 · Panel de trucos"),
-                style = MaterialTheme.typography.bodySmall,
-                color = Brand.Ash,
-            )
-
-            Spacer(Modifier.height(if (compactHeight) 16.dp else 32.dp))
 
             FireButton(
                 text = if (data.ready) tr("JOGAR", "PLAY", "JUGAR") else tr("IMPORTAR DADOS", "IMPORT DATA", "IMPORTAR DATOS"),
@@ -219,5 +218,77 @@ fun HomeScreen(state: AppState, wide: Boolean, compactHeight: Boolean) {
             }
             Spacer(Modifier.height(24.dp))
         }
+    }
+}
+
+@Composable
+private fun TitleBlock(wide: Boolean) {
+    Column(horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally) {
+            Text(
+                "NEPHALEM",
+                style = TextStyle(
+                    brush = Brush.verticalGradient(listOf(Brand.GoldLight, Brand.Gold, Brand.GoldDark)),
+                    fontSize = if (wide) 76.sp else 48.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
+                    letterSpacing = if (wide) 10.sp else 6.sp,
+                    shadow = Shadow(Brand.Ember.copy(alpha = 0.8f), blurRadius = 28f),
+                ),
+                textAlign = if (wide) TextAlign.Start else TextAlign.Center,
+            )
+            Text(
+                tr("As trevas de Tristram, remasterizadas.", "The darkness of Tristram, remastered.", "Las tinieblas de Tristram, remasterizadas."),
+                style = MaterialTheme.typography.titleMedium,
+                color = Color(0xFFE9D8CF),
+                textAlign = if (wide) TextAlign.Start else TextAlign.Center,
+            )
+            Text(
+                tr("Baseado no DevilutionX · FSR 1.0 · Painel de trapaças", "Based on DevilutionX · FSR 1.0 · Cheat panel", "Basado en DevilutionX · FSR 1.0 · Panel de trucos"),
+                style = MaterialTheme.typography.bodySmall,
+                color = Brand.Ash,
+            )
+    }
+}
+
+/**
+ * Arte de abertura em largura total (sai do recuo lateral da coluna), com o [title] sobre o céu.
+ * As bordas de cima e de baixo somem em degradê e a parte de baixo fica sob o botão Jogar.
+ */
+@Composable
+private fun HeroHeader(hero: ImageBitmap, screenWidth: Dp, title: @Composable () -> Unit) {
+    val artTop = 60.dp
+    val overlap = 44.dp
+    Box(
+        Modifier
+            .requiredWidth(screenWidth)
+            .layout { measurable, constraints ->
+                val placeable = measurable.measure(constraints)
+                val cut = overlap.roundToPx().coerceAtMost(placeable.height)
+                layout(placeable.width, placeable.height - cut) { placeable.place(0, 0) }
+            },
+    ) {
+        Image(
+            hero,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier
+                .padding(top = artTop)
+                .fillMaxWidth()
+                .aspectRatio(hero.width.toFloat() / hero.height)
+                .graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen)
+                .drawWithContent {
+                    drawContent()
+                    drawRect(
+                        Brush.verticalGradient(
+                            0f to Color.Transparent,
+                            0.22f to Color.Black,
+                            0.74f to Color.Black,
+                            1f to Color.Transparent,
+                        ),
+                        blendMode = BlendMode.DstIn,
+                    )
+                },
+        )
+        Box(Modifier.align(Alignment.TopCenter).padding(horizontal = 20.dp)) { title() }
     }
 }

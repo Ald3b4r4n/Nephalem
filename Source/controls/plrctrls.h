@@ -32,6 +32,10 @@ void plrctrls_every_frame();
 // Handles player movement.
 void plrctrls_after_game_logic();
 
+// Nephalem: run when the virtual direction pad changes direction.
+// Sends the walk command right away instead of waiting for the next game tick.
+void plrctrls_on_direction_input();
+
 // Runs at the end of CheckCursMove()
 // Handles item, object, and monster auto-aim.
 void plrctrls_after_check_curs_move();

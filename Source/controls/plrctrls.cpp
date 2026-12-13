@@ -28,6 +28,7 @@
 #include "controls/touch/gamepad.h"
 #include "cursor.h"
 #include "cursor_defs.hpp"
+#include "diablo.h"
 #include "doom.h"
 #include "engine/point.hpp"
 #include "engine/points_in_rectangle_range.hpp"
@@ -42,6 +43,7 @@
 #include "levels/trigs.h"
 #include "minitext.h"
 #include "missiles.h"
+#include "nephalem/cheat_panel.hpp"
 #include "panels/quest_log.hpp"
 #include "panels/spell_icons.hpp"
 #include "panels/spell_list.hpp"
@@ -2290,6 +2292,18 @@ void plrctrls_every_frame()
 
 void plrctrls_after_game_logic()
 {
+	Movement(*MyPlayer);
+}
+
+void plrctrls_on_direction_input()
+{
+	// The same guards GameLogic() applies before calling Movement().
+	if (!gbRunGame || !gbProcessPlayers || MyPlayer == nullptr || PauseMode != 0)
+		return;
+	if (gmenu_is_active() || nephalem::CheatPanelPausesGame())
+		return;
+	if (ControlMode != ControlTypes::VirtualGamepad)
+		return;
 	Movement(*MyPlayer);
 }
 

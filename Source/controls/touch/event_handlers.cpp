@@ -276,10 +276,21 @@ bool VirtualDirectionPadEventHandler::Handle(const SDL_Event &event)
 		return false;
 	}
 
-	if (IsFingerDown(event)) return HandleFingerDown(event.tfinger);
-	if (IsFingerUp(event)) return HandleFingerUp(event.tfinger);
-	if (IsFingerMotion(event)) return HandleFingerMotion(event.tfinger);
-	return false;
+	const VirtualDirectionPad before = *virtualDirectionPad;
+	bool handled = false;
+	if (IsFingerDown(event)) handled = HandleFingerDown(event.tfinger);
+	else if (IsFingerUp(event)) handled = HandleFingerUp(event.tfinger);
+	else if (IsFingerMotion(event)) handled = HandleFingerMotion(event.tfinger);
+
+	// Nephalem: react to a new direction at once; the game tick only polls it every 50 ms.
+	if (handled
+	    && (before.isUpPressed != virtualDirectionPad->isUpPressed
+	        || before.isDownPressed != virtualDirectionPad->isDownPressed
+	        || before.isLeftPressed != virtualDirectionPad->isLeftPressed
+	        || before.isRightPressed != virtualDirectionPad->isRightPressed)) {
+		plrctrls_on_direction_input();
+	}
+	return handled;
 }
 
 bool VirtualDirectionPadEventHandler::HandleFingerDown(const SDL_TouchFingerEvent &event)

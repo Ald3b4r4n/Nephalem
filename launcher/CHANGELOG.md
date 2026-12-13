@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.1.2
+- Launcher Android: a arte aparece inteira na tela inicial, sob o título, e se funde ao
+  fundo escuro em vez de ser cortada.
+- Joystick virtual: o personagem começa a andar e muda de direção assim que o direcional
+  é movido, sem esperar o próximo tique do jogo.
+
 ## 1.1.1
 - Launcher: títulos e textos que apareciam quase pretos no fundo escuro agora usam a cor clara do tema.
 - Notas de atualização sem marcação markdown e só no idioma escolhido.

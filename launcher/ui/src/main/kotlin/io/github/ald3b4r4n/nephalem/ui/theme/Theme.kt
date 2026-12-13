@@ -34,6 +34,14 @@ object Brand {
         0.45f to Color(0x66000000),
         1f to Night,
     )
+
+    /** Brilho carmesim no alto da tela, que continua o céu da arte acima dela. */
+    val skyGlow = Brush.verticalGradient(
+        0f to Color(0xFF3A0A0D),
+        0.22f to Color(0xCC2A0709),
+        0.5f to Color(0x33140405),
+        1f to Color.Transparent,
+    )
 }
 
 @Immutable
