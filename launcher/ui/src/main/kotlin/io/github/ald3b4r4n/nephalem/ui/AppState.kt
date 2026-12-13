@@ -10,6 +10,9 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import io.github.ald3b4r4n.nephalem.core.GameConfigStore
 import io.github.ald3b4r4n.nephalem.core.GameData
 import io.github.ald3b4r4n.nephalem.core.GameSettings
+import io.github.ald3b4r4n.nephalem.core.I18n
+import io.github.ald3b4r4n.nephalem.core.Language
+import io.github.ald3b4r4n.nephalem.core.tr
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,11 +22,19 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-enum class Screen(val label: String, val icon: ImageVector) {
-    HOME("Início", Icons.Rounded.Castle),
-    GRAPHICS("Gráficos", Icons.Rounded.Tune),
-    CHEATS("Trapaças", Icons.Rounded.AutoAwesome),
-    ABOUT("Sobre", Icons.Rounded.Info),
+enum class Screen(val icon: ImageVector) {
+    HOME(Icons.Rounded.Castle),
+    GRAPHICS(Icons.Rounded.Tune),
+    CHEATS(Icons.Rounded.AutoAwesome),
+    ABOUT(Icons.Rounded.Info);
+
+    val label: String
+        get() = when (this) {
+            HOME -> tr("Início", "Home", "Inicio")
+            GRAPHICS -> tr("Gráficos", "Graphics", "Gráficos")
+            CHEATS -> tr("Trapaças", "Cheats", "Trucos")
+            ABOUT -> tr("Sobre", "About", "Acerca de")
+        }
 }
 
 sealed interface ImportState {
@@ -38,7 +49,9 @@ class AppState(val platform: Platform, private val scope: CoroutineScope) {
     private val store = GameConfigStore(File(platform.configDir, "diablo.ini"), platform.launcherPrefs)
     private val screen = platform.screenSize()
 
-    private val _settings = MutableStateFlow(store.load(screen.first, screen.second, defaultSettings()))
+    private val _settings = MutableStateFlow(
+        store.load(screen.first, screen.second, defaultSettings()).also { I18n.language = it.language },
+    )
     val settings: StateFlow<GameSettings> = _settings.asStateFlow()
 
     private val _data = MutableStateFlow(GameData.scan(platform.dataDir))
@@ -67,12 +80,15 @@ class AppState(val platform: Platform, private val scope: CoroutineScope) {
 
     fun update(transform: (GameSettings) -> GameSettings) {
         val next = transform(_settings.value)
+        I18n.language = next.language
         _settings.value = next
         scope.launch(Dispatchers.IO) {
             runCatching { store.save(next, screen.first, screen.second) }
-                .onFailure { message("Não foi possível salvar: ${it.message}") }
+                .onFailure { message(tr("Não foi possível salvar", "Could not save", "No se pudo guardar") + ": ${it.message}") }
         }
     }
+
+    fun setLanguage(language: Language) = update { it.copy(language = language) }
 
     fun refreshData() {
         _data.value = GameData.scan(platform.dataDir)
@@ -86,7 +102,7 @@ class AppState(val platform: Platform, private val scope: CoroutineScope) {
             _import.value = ImportState.Idle
             refreshData()
             result.onSuccess { msg -> if (msg != null) message(msg) }
-                .onFailure { message("Falha ao importar: ${it.message}") }
+                .onFailure { message(tr("Falha ao importar", "Import failed", "Error al importar") + ": ${it.message}") }
         }
     }
 
@@ -95,10 +111,10 @@ class AppState(val platform: Platform, private val scope: CoroutineScope) {
         scope.launch {
             withContext(Dispatchers.IO) { runCatching { store.save(current, screen.first, screen.second) } }
             if (!_data.value.ready) {
-                message("Importe o DIABDAT.MPQ antes de jogar.")
+                message(tr("Importe o DIABDAT.MPQ antes de jogar.", "Import DIABDAT.MPQ before playing.", "Importa DIABDAT.MPQ antes de jugar."))
                 return@launch
             }
-            platform.launchGame(current).onFailure { message("Não foi possível iniciar o jogo: ${it.message}") }
+            platform.launchGame(current).onFailure { message(tr("Não foi possível iniciar o jogo", "Could not start the game", "No se pudo iniciar el juego") + ": ${it.message}") }
         }
     }
 

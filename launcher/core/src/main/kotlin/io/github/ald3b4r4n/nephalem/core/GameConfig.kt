@@ -4,12 +4,50 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /** Filtro de upscale da GPU implementado no motor (valores iguais ao enum UpscaleFilter do C++). */
-enum class UpscaleFilter(val id: Int, val label: String, val description: String) {
-    OFF(0, "Desligado", "Escala simples da GPU, sem pós-processamento."),
-    FSR(1, "AMD FSR 1.0", "EASU + RCAS: upscale com detecção de bordas e nitidez adaptativa."),
-    SHARPEN(2, "Nitidez (RCAS)", "Escala bilinear com a nitidez adaptativa do FSR."),
-    SHARP_PIXELS(3, "Pixels nítidos", "Pixel art fiel, sem serrilhado em escalas fracionárias."),
-    CRT(4, "CRT retrô", "Linhas de varredura e máscara de fósforo de monitor de tubo.");
+enum class UpscaleFilter(val id: Int) {
+    OFF(0),
+    FSR(1),
+    SHARPEN(2),
+    SHARP_PIXELS(3),
+    CRT(4);
+
+    val label: String
+        get() = when (this) {
+            OFF -> tr("Desligado", "Off", "Desactivado")
+            FSR -> "AMD FSR 1.0"
+            SHARPEN -> tr("Nitidez (RCAS)", "Sharpen (RCAS)", "Nitidez (RCAS)")
+            SHARP_PIXELS -> tr("Pixels nítidos", "Sharp pixels", "Píxeles nítidos")
+            CRT -> tr("CRT retrô", "Retro CRT", "CRT retro")
+        }
+
+    val description: String
+        get() = when (this) {
+            OFF -> tr(
+                "Escala simples da GPU, sem pós-processamento.",
+                "Plain GPU scaling, no post-processing.",
+                "Escalado simple de la GPU, sin posprocesado.",
+            )
+            FSR -> tr(
+                "EASU + RCAS: upscale com detecção de bordas e nitidez adaptativa.",
+                "EASU + RCAS: edge-aware upscaling with adaptive sharpening.",
+                "EASU + RCAS: escalado con detección de bordes y nitidez adaptativa.",
+            )
+            SHARPEN -> tr(
+                "Escala bilinear com a nitidez adaptativa do FSR.",
+                "Bilinear scaling with FSR adaptive sharpening.",
+                "Escalado bilineal con la nitidez adaptativa de FSR.",
+            )
+            SHARP_PIXELS -> tr(
+                "Pixel art fiel, sem serrilhado em escalas fracionárias.",
+                "Faithful pixel art, no shimmering at fractional scales.",
+                "Pixel art fiel, sin dientes de sierra en escalas fraccionarias.",
+            )
+            CRT -> tr(
+                "Linhas de varredura e máscara de fósforo de monitor de tubo.",
+                "Scanlines and phosphor mask of a tube monitor.",
+                "Líneas de barrido y máscara de fósforo de monitor de tubo.",
+            )
+        }
 
     companion object {
         fun of(id: Int?) = entries.firstOrNull { it.id == id } ?: FSR
@@ -20,13 +58,53 @@ enum class UpscaleFilter(val id: Int, val label: String, val description: String
  * Resolução interna (render) do jogo. O FSR reconstrói a imagem a partir dela até a resolução da tela,
  * como nos modos de qualidade do FSR oficial.
  */
-enum class RenderScale(val factor: Float?, val label: String, val description: String) {
-    CLASSIC(null, "Clássico 640×480", "A resolução original de 1996, com interface intacta."),
-    ULTRA_QUALITY(1.3f, "FSR Ultra Qualidade", "Renderiza a 1/1,3 da tela. Mais campo de visão."),
-    QUALITY(1.5f, "FSR Qualidade", "Renderiza a 1/1,5 da tela. Equilíbrio recomendado."),
-    BALANCED(1.7f, "FSR Equilibrado", "Renderiza a 1/1,7 da tela."),
-    PERFORMANCE(2.0f, "FSR Desempenho", "Renderiza na metade da tela. Visual mais próximo do original."),
-    NATIVE(1.0f, "Nativa", "Renderiza na resolução da tela, sem upscale.");
+enum class RenderScale(val factor: Float?) {
+    CLASSIC(null),
+    ULTRA_QUALITY(1.3f),
+    QUALITY(1.5f),
+    BALANCED(1.7f),
+    PERFORMANCE(2.0f),
+    NATIVE(1.0f);
+
+    val label: String
+        get() = when (this) {
+            CLASSIC -> tr("Clássico 640×480", "Classic 640×480", "Clásico 640×480")
+            ULTRA_QUALITY -> tr("FSR Ultra Qualidade", "FSR Ultra Quality", "FSR Ultra Calidad")
+            QUALITY -> tr("FSR Qualidade", "FSR Quality", "FSR Calidad")
+            BALANCED -> tr("FSR Equilibrado", "FSR Balanced", "FSR Equilibrado")
+            PERFORMANCE -> tr("FSR Desempenho", "FSR Performance", "FSR Rendimiento")
+            NATIVE -> tr("Nativa", "Native", "Nativa")
+        }
+
+    val description: String
+        get() = when (this) {
+            CLASSIC -> tr(
+                "A resolução original de 1996, com interface intacta.",
+                "The original 1996 resolution, untouched interface.",
+                "La resolución original de 1996, con la interfaz intacta.",
+            )
+            ULTRA_QUALITY -> tr(
+                "Renderiza a 1/1,3 da tela. Mais campo de visão.",
+                "Renders at 1/1.3 of the screen. Wider field of view.",
+                "Renderiza a 1/1,3 de la pantalla. Más campo de visión.",
+            )
+            QUALITY -> tr(
+                "Renderiza a 1/1,5 da tela. Equilíbrio recomendado.",
+                "Renders at 1/1.5 of the screen. Recommended balance.",
+                "Renderiza a 1/1,5 de la pantalla. Equilibrio recomendado.",
+            )
+            BALANCED -> tr("Renderiza a 1/1,7 da tela.", "Renders at 1/1.7 of the screen.", "Renderiza a 1/1,7 de la pantalla.")
+            PERFORMANCE -> tr(
+                "Renderiza na metade da tela. Visual mais próximo do original.",
+                "Renders at half the screen. Closest to the original look.",
+                "Renderiza a la mitad de la pantalla. Aspecto más cercano al original.",
+            )
+            NATIVE -> tr(
+                "Renderiza na resolução da tela, sem upscale.",
+                "Renders at screen resolution, no upscaling.",
+                "Renderiza a la resolución de la pantalla, sin escalado.",
+            )
+        }
 
     /** Resolução interna para uma tela [screenW]x[screenH]; mínimo de 640x480 exigido pelo jogo. */
     fun resolution(screenW: Int, screenH: Int): Pair<Int, Int> {
@@ -68,6 +146,7 @@ data class GameSettings(
     val integerScaling: Boolean = false,
     val edition: GameEdition = GameEdition.DIABLO,
     val skipIntro: Boolean = false,
+    val language: Language = Language.system(),
 )
 
 /** Lê e grava as opções do Nephalem no diablo.ini do motor. */
@@ -87,6 +166,9 @@ class GameConfigStore(private val iniFile: File, private val prefsFile: File) {
             integerScaling = ini.getBool("Graphics", "Integer Scaling") ?: defaults.integerScaling,
             edition = prefs.get("Launcher", "Edition")?.let { n -> GameEdition.entries.firstOrNull { it.name == n } } ?: defaults.edition,
             skipIntro = prefs.getBool("Launcher", "SkipIntro") ?: defaults.skipIntro,
+            language = Language.fromCode(prefs.get("Launcher", "Language"))
+                ?: Language.fromCode(ini.get("Language", "Code"))
+                ?: defaults.language,
         )
     }
 
@@ -103,7 +185,7 @@ class GameConfigStore(private val iniFile: File, private val prefsFile: File) {
         ini.set("Graphics", "Upscale Sharpness", settings.sharpness)
         ini.set("Graphics", "Frame Rate Control", if (settings.vsync) 1 else 2)
         ini.set("Graphics", "Show FPS", settings.showFps)
-        if (ini.get("Language", "Code") == null) ini.set("Language", "Code", "pt_BR")
+        ini.set("Language", "Code", settings.language.gameCode)
         if (settings.skipIntro) {
             ini.set("StartUp", "Diablo Intro", 0)
             ini.set("StartUp", "Hellfire Intro", 0)
@@ -115,6 +197,7 @@ class GameConfigStore(private val iniFile: File, private val prefsFile: File) {
         prefs.set("Launcher", "RenderScale", settings.renderScale.name)
         prefs.set("Launcher", "Edition", settings.edition.name)
         prefs.set("Launcher", "SkipIntro", settings.skipIntro)
+        prefs.set("Launcher", "Language", settings.language.name)
         prefs.save(prefsFile)
     }
 }

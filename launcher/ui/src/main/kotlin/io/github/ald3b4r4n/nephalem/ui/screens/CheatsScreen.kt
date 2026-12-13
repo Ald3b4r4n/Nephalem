@@ -36,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
+import io.github.ald3b4r4n.nephalem.core.tr
 import io.github.ald3b4r4n.nephalem.ui.AppState
 import io.github.ald3b4r4n.nephalem.ui.components.NephalemCard
 import io.github.ald3b4r4n.nephalem.ui.components.SectionTitle
@@ -50,9 +51,13 @@ fun CheatsScreen(state: AppState, wide: Boolean) {
             Modifier.widthIn(max = 980.dp).fillMaxSize().verticalScroll(rememberScrollState()).padding(if (wide) 32.dp else 16.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Text("Painel de trapaças", style = MaterialTheme.typography.headlineMedium)
+            Text(tr("Painel de trapaças", "Cheat panel", "Panel de trucos"), style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Um painel dentro do jogo, disponível em partidas de um jogador. O jogo fica pausado enquanto ele está aberto.",
+                tr(
+                    "Um painel dentro do jogo, disponível em partidas de um jogador. O jogo fica pausado enquanto ele está aberto.",
+                    "An in-game panel, available in single player. The game is paused while it is open.",
+                    "Un panel dentro del juego, disponible en partidas de un jugador. El juego se pausa mientras está abierto.",
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -62,14 +67,20 @@ fun CheatsScreen(state: AppState, wide: Boolean) {
                     Icon(if (desktop) Icons.Rounded.Keyboard else Icons.Rounded.TouchApp, null, tint = Brand.Gold, modifier = Modifier.size(32.dp))
                     Spacer(Modifier.width(16.dp))
                     Column {
-                        Text("Como abrir", style = MaterialTheme.typography.titleMedium)
+                        Text(tr("Como abrir", "How to open", "Cómo abrirlo"), style = MaterialTheme.typography.titleMedium)
                         Text(
                             if (desktop) {
-                                "Pressione Insert ou F10, ou clique no botão NEPHALEM no topo central da tela. " +
-                                    "Tab troca de aba e Esc fecha."
+                                tr(
+                                    "Pressione Insert ou F10, ou clique no botão NEPHALEM no topo central da tela. Tab troca de aba e Esc fecha.",
+                                    "Press Insert or F10, or click the NEPHALEM button at the top center of the screen. Tab switches tabs and Esc closes.",
+                                    "Pulsa Insert o F10, o haz clic en el botón NEPHALEM arriba en el centro de la pantalla. Tab cambia de pestaña y Esc cierra.",
+                                )
                             } else {
-                                "Toque no botão NEPHALEM no topo central da tela. Toque longo em um item gera a versão mágica; " +
-                                    "arraste a lista para rolar."
+                                tr(
+                                    "Toque no botão NEPHALEM no topo central da tela. Toque longo em um item gera a versão mágica; arraste a lista para rolar.",
+                                    "Tap the NEPHALEM button at the top center of the screen. Long-press an item for the magic version; drag the list to scroll.",
+                                    "Toca el botón NEPHALEM arriba en el centro de la pantalla. Mantén pulsado un objeto para la versión mágica; arrastra la lista para desplazarte.",
+                                )
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -78,25 +89,43 @@ fun CheatsScreen(state: AppState, wide: Boolean) {
                 }
             }
 
-            SectionTitle("O que dá para fazer")
+            SectionTitle(tr("O que dá para fazer", "What you can do", "Qué puedes hacer"))
             val cards = listOf(
                 Feature(
-                    Icons.Rounded.Backpack, "Itens", Brand.Gold,
-                    "Todos os itens do jogo: armas, armaduras, joias, poções, pergaminhos, livros, itens de missão e todos os únicos. " +
-                        "Busca por nome, filtro por categoria e geração direto no inventário (ou no chão, se estiver cheio).",
-                    listOf("Normal ou mágico", "Únicos", "Busca"),
+                    Icons.Rounded.Backpack, tr("Itens", "Items", "Objetos"), Brand.Gold,
+                    tr(
+                        "Todos os itens do jogo: armas, armaduras, joias, poções, pergaminhos, livros, itens de missão e todos os únicos. " +
+                            "Busca por nome, filtro por categoria e geração direto no inventário (ou no chão, se estiver cheio).",
+                        "Every item in the game: weapons, armor, jewelry, potions, scrolls, books, quest items and all uniques. " +
+                            "Search by name, filter by category and spawn straight into the inventory (or on the floor if it is full).",
+                        "Todos los objetos del juego: armas, armaduras, joyas, pociones, pergaminos, libros, objetos de misión y todos los únicos. " +
+                            "Búsqueda por nombre, filtro por categoría y creación directa en el inventario (o en el suelo si está lleno).",
+                    ),
+                    listOf(tr("Normal ou mágico", "Normal or magic", "Normal o mágico"), tr("Únicos", "Uniques", "Únicos"), tr("Busca", "Search", "Búsqueda")),
                 ),
                 Feature(
-                    Icons.Rounded.Favorite, "Jogador", Color(0xFFFF6B6B),
-                    "Vida infinita (invulnerável), mana infinita, restaurar vida e mana, +50.000 de ouro, subir de nível, atributos " +
-                        "no máximo da classe, todas as magias no nível 15, revelar o mapa e identificar tudo.",
-                    listOf("Vida ∞", "Mana ∞", "Ouro", "Nível"),
+                    Icons.Rounded.Favorite, tr("Jogador", "Player", "Jugador"), Color(0xFFFF6B6B),
+                    tr(
+                        "Vida infinita (invulnerável), mana infinita, restaurar vida e mana, +50.000 de ouro, subir de nível, atributos " +
+                            "no máximo da classe, todas as magias no nível 15, revelar o mapa e identificar tudo.",
+                        "Infinite life (invulnerable), infinite mana, restore life and mana, +50,000 gold, level up, class maximum " +
+                            "attributes, every spell at level 15, reveal the map and identify everything.",
+                        "Vida infinita (invulnerable), maná infinito, restaurar vida y maná, +50.000 de oro, subir de nivel, atributos " +
+                            "al máximo de la clase, todos los hechizos a nivel 15, revelar el mapa e identificar todo.",
+                    ),
+                    listOf(tr("Vida ∞", "Life ∞", "Vida ∞"), tr("Mana ∞", "Mana ∞", "Maná ∞"), tr("Ouro", "Gold", "Oro"), tr("Nível", "Level", "Nivel")),
                 ),
                 Feature(
                     Icons.Rounded.Map, "Warp", Color(0xFF7FB3FF),
-                    "Teleporte para Tristram, qualquer andar da Catedral, Catacumbas, Cavernas e Inferno (e Colmeia/Cripta no Hellfire) " +
-                        "e para os níveis especiais de missão, como o Labirinto do Rei Leoric e o Covil do Arcebispo Lazarus.",
-                    listOf("16/24 andares", "Níveis de missão"),
+                    tr(
+                        "Teleporte para Tristram, qualquer andar da Catedral, Catacumbas, Cavernas e Inferno (e Colmeia/Cripta no Hellfire) " +
+                            "e para os níveis especiais de missão, como o Labirinto do Rei Leoric e o Covil do Arcebispo Lazarus.",
+                        "Teleport to Tristram, any floor of the Cathedral, Catacombs, Caves and Hell (and Hive/Crypt in Hellfire) " +
+                            "and to the special quest levels, such as King Leoric's Tomb and Archbishop Lazarus' Lair.",
+                        "Teletransporte a Tristram, cualquier piso de la Catedral, Catacumbas, Cavernas e Infierno (y Colmena/Cripta en Hellfire) " +
+                            "y a los niveles especiales de misión, como la Tumba del Rey Leoric y la Guarida del Arzobispo Lazarus.",
+                    ),
+                    listOf(tr("16/24 andares", "16/24 floors", "16/24 pisos"), tr("Níveis de missão", "Quest levels", "Niveles de misión")),
                 ),
             )
             if (wide) {
@@ -112,8 +141,14 @@ fun CheatsScreen(state: AppState, wide: Boolean) {
                     Icon(Icons.Rounded.WarningAmber, null, tint = Brand.Flame)
                     Spacer(Modifier.width(14.dp))
                     Text(
-                        "As trapaças ficam desativadas no multijogador para não dessincronizar a partida dos outros jogadores. " +
-                            "Personagens alterados continuam salvos normalmente.",
+                        tr(
+                            "As trapaças ficam desativadas no multijogador para não dessincronizar a partida dos outros jogadores. " +
+                                "Personagens alterados continuam salvos normalmente.",
+                            "Cheats are disabled in multiplayer so other players' games do not go out of sync. " +
+                                "Modified characters are saved as usual.",
+                            "Los trucos se desactivan en multijugador para no desincronizar la partida de los demás jugadores. " +
+                                "Los personajes modificados se guardan con normalidad.",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )

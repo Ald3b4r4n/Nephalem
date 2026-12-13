@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0
+- Launcher em português, inglês e espanhol, com seletor de idioma na tela inicial
+  (padrão: idioma do sistema).
+- O idioma escolhido também vale para o jogo (diablo.ini) e para o painel de trapaças.
+
 ## 1.0.1
 - Android: corrige as cores com os filtros FSR/Nitidez/CRT (vermelho e azul trocados,
   imagem azulada).

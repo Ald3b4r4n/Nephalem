@@ -64,6 +64,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
+import io.github.ald3b4r4n.nephalem.core.tr
 import io.github.ald3b4r4n.nephalem.ui.AppState
 import io.github.ald3b4r4n.nephalem.ui.Updater
 import io.github.ald3b4r4n.nephalem.ui.components.ProgressBar
@@ -96,7 +97,7 @@ fun AboutScreen(state: AppState, modifier: Modifier = Modifier) {
                     .background(Brush.verticalGradient(listOf(Brand.Blood, Color(0xFF4A0E12), Brand.Night))),
             ) {
                 IconButton(onClick = { state.go(Screen.HOME) }, modifier = Modifier.padding(4.dp)) {
-                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Voltar", tint = Color.White)
+                    Icon(Icons.AutoMirrored.Rounded.ArrowBack, tr("Voltar", "Back", "Volver"), tint = Color.White)
                 }
                 Column(
                     Modifier.fillMaxWidth().padding(top = 40.dp, bottom = 28.dp, start = 24.dp, end = 24.dp),
@@ -112,7 +113,7 @@ fun AboutScreen(state: AppState, modifier: Modifier = Modifier) {
                     }
                     Spacer(Modifier.height(16.dp))
                     Text("Antônio Rafael", style = MaterialTheme.typography.headlineMedium, color = Color.White)
-                    Text("Desenvolvedor Android e Desktop", style = MaterialTheme.typography.titleMedium, color = Gold)
+                    Text(tr("Desenvolvedor Android e Desktop", "Android and Desktop Developer", "Desarrollador Android y Desktop"), style = MaterialTheme.typography.titleMedium, color = Gold)
                     Spacer(Modifier.height(4.dp))
                     Text(
                         "CEO — A&R Software Development",
@@ -126,59 +127,87 @@ fun AboutScreen(state: AppState, modifier: Modifier = Modifier) {
                 UpdateCard(state.updater)
 
                 Text(
-                    "Projeto e desenvolvo aplicativos Android, nativos em Kotlin e multiplataforma em Flutter, " +
-                        "e softwares para desktop em C++, C# e Python. Arquitetura sólida, desempenho e qualidade, " +
-                        "do protótipo à entrega.",
+                    tr(
+                        "Projeto e desenvolvo aplicativos Android, nativos em Kotlin e multiplataforma em Flutter, " +
+                            "e softwares para desktop em C++, C# e Python. Arquitetura sólida, desempenho e qualidade, " +
+                            "do protótipo à entrega.",
+                        "I design and build Android apps, native in Kotlin and cross-platform in Flutter, " +
+                            "and desktop software in C++, C# and Python. Solid architecture, performance and quality, " +
+                            "from prototype to delivery.",
+                        "Diseño y desarrollo aplicaciones Android, nativas en Kotlin y multiplataforma en Flutter, " +
+                            "y software de escritorio en C++, C# y Python. Arquitectura sólida, rendimiento y calidad, " +
+                            "del prototipo a la entrega.",
+                    ),
                     style = MaterialTheme.typography.bodyLarge,
                 )
                 Text(
-                    "Engenheiro de Software, policial militar, casado e pai. Fundei a A&R Software Development " +
-                        "para construir produtos digitais que resolvem problemas reais do dia a dia.",
+                    tr(
+                        "Engenheiro de Software, policial militar, casado e pai. Fundei a A&R Software Development " +
+                            "para construir produtos digitais que resolvem problemas reais do dia a dia.",
+                        "Software engineer, military police officer, husband and father. I founded A&R Software Development " +
+                            "to build digital products that solve real everyday problems.",
+                        "Ingeniero de software, policía militar, casado y padre. Fundé A&R Software Development " +
+                            "para crear productos digitales que resuelven problemas reales del día a día.",
+                    ),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
 
                 StackCard(
-                    Icons.Rounded.PhoneAndroid, "Android", "Apps nativos e multiplataforma, offline-first.",
+                    Icons.Rounded.PhoneAndroid, "Android", tr("Apps nativos e multiplataforma, offline-first.", "Native and cross-platform apps, offline-first.", "Apps nativas y multiplataforma, offline-first."),
                     listOf("Kotlin", "Jetpack Compose", "Flutter", "Dart", "Room"), Color(0xFFB794FF),
                 )
                 StackCard(
-                    Icons.Rounded.Computer, "Desktop", "Software para Windows, do utilitário ao runtime nativo.",
+                    Icons.Rounded.Computer, "Desktop", tr("Software para Windows, do utilitário ao runtime nativo.", "Windows software, from utilities to native runtimes.", "Software para Windows, de utilidades a runtimes nativos."),
                     listOf("C++", "C#", "Python", "Kotlin", "Compose Multiplatform", "CMake"), Color(0xFF6EA8FF),
                 )
 
                 Text("Links", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
-                LinkRow(Icons.Rounded.Language, "Site e portfólio", "antoniorafael.com.br") { open(SITE) }
-                LinkRow(Icons.Rounded.Code, "Repositório do Nephalem", state.updater.repoUrl.removePrefix("https://")) { open(state.updater.repoUrl) }
+                LinkRow(Icons.Rounded.Language, tr("Site e portfólio", "Website and portfolio", "Sitio y portafolio"), "antoniorafael.com.br") { open(SITE) }
+                LinkRow(Icons.Rounded.Code, tr("Repositório do Nephalem", "Nephalem repository", "Repositorio de Nephalem"), state.updater.repoUrl.removePrefix("https://")) { open(state.updater.repoUrl) }
                 LinkRow(Icons.Rounded.Code, "GitHub", "github.com/Ald3b4r4n") { open(GITHUB) }
                 LinkRow(Icons.Rounded.Work, "LinkedIn", "Antônio Rafael Souza Cruz de Noronha") { open(LINKEDIN) }
 
-                Text("Sobre o Nephalem", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
+                Text(tr("Sobre o Nephalem", "About Nephalem", "Acerca de Nephalem"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
                 NephalemCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            "O Nephalem é uma edição do DevilutionX, a reconstrução aberta do motor de Diablo (1996), com launcher " +
-                                "próprio, painel de trapaças, filtros gráficos na GPU (AMD FSR 1.0) e atualização automática.",
+                            tr(
+                                "O Nephalem é uma edição do DevilutionX, a reconstrução aberta do motor de Diablo (1996), com launcher " +
+                                    "próprio, painel de trapaças, filtros gráficos na GPU (AMD FSR 1.0) e atualização automática.",
+                                "Nephalem is an edition of DevilutionX, the open rebuild of the Diablo (1996) engine, with its own " +
+                                    "launcher, cheat panel, GPU graphics filters (AMD FSR 1.0) and automatic updates.",
+                                "Nephalem es una edición de DevilutionX, la reconstrucción abierta del motor de Diablo (1996), con " +
+                                    "launcher propio, panel de trucos, filtros gráficos en la GPU (AMD FSR 1.0) y actualización automática.",
+                            ),
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
-                            "Os dados do jogo não acompanham o app: use o DIABDAT.MPQ do seu Diablo original (CD ou GOG).",
+                            tr(
+                                "Os dados do jogo não acompanham o app: use o DIABDAT.MPQ do seu Diablo original (CD ou GOG).",
+                                "Game data is not included: use DIABDAT.MPQ from your original Diablo (CD or GOG).",
+                                "Los datos del juego no vienen con la app: usa el DIABDAT.MPQ de tu Diablo original (CD o GOG).",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 }
-                LinkRow(Icons.Rounded.Code, "DevilutionX (projeto original)", "github.com/diasurgical/DevilutionX") { open("https://github.com/diasurgical/DevilutionX") }
+                LinkRow(Icons.Rounded.Code, tr("DevilutionX (projeto original)", "DevilutionX (original project)", "DevilutionX (proyecto original)"), "github.com/diasurgical/DevilutionX") { open("https://github.com/diasurgical/DevilutionX") }
 
-                Text("Licenças", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
+                Text(tr("Licenças", "Licenses", "Licencias"), style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 6.dp))
                 NephalemCard(Modifier.fillMaxWidth()) {
                     Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        LicenseLine("DevilutionX", "Sustainable Use License 1.0 · uso e distribuição gratuitos e não comerciais")
+                        LicenseLine("DevilutionX", "Sustainable Use License 1.0 · " + tr("uso e distribuição gratuitos e não comerciais", "free, non-commercial use and distribution", "uso y distribución gratuitos y no comerciales"))
                         LicenseLine("AMD FidelityFX Super Resolution 1.0", "MIT License · © 2021 Advanced Micro Devices, Inc.")
                         LicenseLine("SDL2, Kotlin, Jetpack Compose, Compose Multiplatform", "zlib / Apache License 2.0")
                         LicenseLine(
-                            "Diablo e Hellfire",
-                            "Marcas e conteúdo da Blizzard Entertainment. Projeto de fãs sem vínculo com a Blizzard; nenhum dado do jogo é distribuído.",
+                            tr("Diablo e Hellfire", "Diablo and Hellfire", "Diablo y Hellfire"),
+                            tr(
+                                "Marcas e conteúdo da Blizzard Entertainment. Projeto de fãs sem vínculo com a Blizzard; nenhum dado do jogo é distribuído.",
+                                "Trademarks and content of Blizzard Entertainment. Fan project not affiliated with Blizzard; no game data is distributed.",
+                                "Marcas y contenido de Blizzard Entertainment. Proyecto de fans sin vínculo con Blizzard; no se distribuye ningún dato del juego.",
+                            ),
                         )
                     }
                 }
@@ -198,7 +227,7 @@ fun AboutScreen(state: AppState, modifier: Modifier = Modifier) {
                     }
                 }
                 Text(
-                    "Feito no Brasil por Antônio Rafael",
+                    tr("Feito no Brasil por Antônio Rafael", "Made in Brazil by Antônio Rafael", "Hecho en Brasil por Antônio Rafael"),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.outline,
                     textAlign = TextAlign.Center,
@@ -276,23 +305,27 @@ fun UpdateCard(updater: Updater, modifier: Modifier = Modifier, compact: Boolean
         Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             when (val s = state) {
                 Updater.State.Idle -> {
-                    Header(Icons.Rounded.SystemUpdate, "Versão ${updater.currentVersion}", "Atualizações pelo GitHub Releases")
-                    Button(onClick = { updater.check() }) { Text("Verificar atualização") }
+                    Header(Icons.Rounded.SystemUpdate, tr("Versão", "Version", "Versión") + " ${updater.currentVersion}", tr("Atualizações pelo GitHub Releases", "Updates via GitHub Releases", "Actualizaciones por GitHub Releases"))
+                    Button(onClick = { updater.check() }) { Text(tr("Verificar atualização", "Check for updates", "Buscar actualización")) }
                 }
                 Updater.State.Checking -> {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.5.dp)
                         Spacer(Modifier.width(14.dp))
-                        Text("Consultando o GitHub…")
+                        Text(tr("Consultando o GitHub…", "Checking GitHub…", "Consultando GitHub…"))
                     }
                 }
                 is Updater.State.UpToDate -> {
-                    Header(Icons.Rounded.CheckCircle, "Você está na versão mais recente", "Instalada: ${updater.currentVersion} · Última: ${s.latest}")
-                    OutlinedButton(onClick = { updater.check() }) { Text("Verificar de novo") }
+                    Header(
+                        Icons.Rounded.CheckCircle,
+                        tr("Você está na versão mais recente", "You are on the latest version", "Tienes la versión más reciente"),
+                        tr("Instalada", "Installed", "Instalada") + ": ${updater.currentVersion} · " + tr("Última", "Latest", "Última") + ": ${s.latest}",
+                    )
+                    OutlinedButton(onClick = { updater.check() }) { Text(tr("Verificar de novo", "Check again", "Buscar de nuevo")) }
                 }
                 is Updater.State.Available -> {
                     val size = s.asset?.size?.takeIf { it > 0 }?.let { " · ${"${it / (1024 * 1024)} MB"}" } ?: ""
-                    Header(Icons.Rounded.NewReleases, "Nova versão ${s.release.version}", "Instalada: ${updater.currentVersion}$size")
+                    Header(Icons.Rounded.NewReleases, tr("Nova versão", "New version", "Nueva versión") + " ${s.release.version}", tr("Instalada", "Installed", "Instalada") + ": ${updater.currentVersion}$size")
                     if (!compact && s.release.notes.isNotBlank()) {
                         Text(
                             s.release.notes.lines().filterNot { it.startsWith("|") || it.startsWith("---") }.joinToString("\n").trim(),
@@ -305,45 +338,49 @@ fun UpdateCard(updater: Updater, modifier: Modifier = Modifier, compact: Boolean
                             Button(onClick = { updater.download(s.release) }) {
                                 Icon(Icons.Rounded.CloudDownload, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text("Baixar e instalar")
+                                Text(tr("Baixar e instalar", "Download and install", "Descargar e instalar"))
                             }
                         }
-                        TextButton(onClick = { runCatching { uri.openUri(s.release.pageUrl) } }) { Text("Ver no GitHub") }
+                        TextButton(onClick = { runCatching { uri.openUri(s.release.pageUrl) } }) { Text(tr("Ver no GitHub", "View on GitHub", "Ver en GitHub")) }
                     }
                 }
                 is Updater.State.Downloading -> {
                     Header(
                         Icons.Rounded.CloudDownload,
-                        "Baixando ${s.release.version}…",
-                        s.progress?.let { "${(it * 100).toInt()}%" } ?: "Iniciando…",
+                        tr("Baixando", "Downloading", "Descargando") + " ${s.release.version}…",
+                        s.progress?.let { "${(it * 100).toInt()}%" } ?: tr("Iniciando…", "Starting…", "Iniciando…"),
                     )
                     ProgressBar(s.progress ?: 0f, indeterminate = s.progress == null)
-                    TextButton(onClick = { updater.cancel() }) { Text("Cancelar") }
+                    TextButton(onClick = { updater.cancel() }) { Text(tr("Cancelar", "Cancel", "Cancelar")) }
                 }
                 is Updater.State.Ready -> {
                     val desktop = s.file.name.endsWith(".exe", true) || s.file.name.endsWith(".msi", true)
                     Header(
                         if (desktop) Icons.Rounded.InstallDesktop else Icons.Rounded.InstallMobile,
-                        "Pronto para instalar ${s.release.version}",
-                        if (desktop) "O launcher fecha e o instalador assume" else "APK verificado (assinatura e integridade)",
+                        tr("Pronto para instalar", "Ready to install", "Listo para instalar") + " ${s.release.version}",
+                        if (desktop) {
+                            tr("O launcher fecha e o instalador assume", "The launcher closes and the installer takes over", "El launcher se cierra y el instalador continúa")
+                        } else {
+                            tr("APK verificado (assinatura e integridade)", "APK verified (signature and integrity)", "APK verificado (firma e integridad)")
+                        },
                     )
                     if (!updater.canInstall()) {
-                        Text("Permita que o Nephalem instale apps para concluir a atualização.", style = MaterialTheme.typography.bodySmall)
+                        Text(tr("Permita que o Nephalem instale apps para concluir a atualização.", "Allow Nephalem to install apps to finish the update.", "Permite que Nephalem instale apps para completar la actualización."), style = MaterialTheme.typography.bodySmall)
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { updater.requestInstallPermission() }) { Text("Permitir") }
-                            OutlinedButton(onClick = { updater.install(s.file) }) { Text("Instalar") }
+                            Button(onClick = { updater.requestInstallPermission() }) { Text(tr("Permitir", "Allow", "Permitir")) }
+                            OutlinedButton(onClick = { updater.install(s.file) }) { Text(tr("Instalar", "Install", "Instalar")) }
                         }
                     } else {
                         Button(onClick = { updater.install(s.file) }) {
                             Icon(if (desktop) Icons.Rounded.InstallDesktop else Icons.Rounded.InstallMobile, null, Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Instalar agora")
+                            Text(tr("Instalar agora", "Install now", "Instalar ahora"))
                         }
                     }
                 }
                 is Updater.State.Failed -> {
-                    Header(Icons.Rounded.ErrorOutline, "Não foi possível atualizar", s.message)
-                    Button(onClick = { s.release?.let { updater.download(it) } ?: updater.check() }) { Text("Tentar de novo") }
+                    Header(Icons.Rounded.ErrorOutline, tr("Não foi possível atualizar", "Could not update", "No se pudo actualizar"), s.message)
+                    Button(onClick = { s.release?.let { updater.download(it) } ?: updater.check() }) { Text(tr("Tentar de novo", "Try again", "Reintentar")) }
                 }
             }
         }

@@ -35,6 +35,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,9 +57,12 @@ import io.github.ald3b4r4n.nephalem.ui.theme.NephalemTheme
 fun NephalemApp(state: AppState) {
     NephalemTheme {
         val current by state.current.collectAsState()
+        val settings by state.settings.collectAsState()
         val hero = remember { state.platform.imageResource("hero.jpg") }
         val icon = remember { state.platform.imageResource("nephalem.png") }
 
+        // Troca de idioma recompõe toda a interface com os textos novos.
+        key(settings.language) {
         BoxWithConstraints(Modifier.fillMaxSize().background(Brand.Night)) {
             val wide = maxWidth >= 760.dp
             val compactHeight = maxHeight < 520.dp
@@ -147,6 +151,7 @@ fun NephalemApp(state: AppState) {
             }
 
             SnackbarHost(state.snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = if (wide) 24.dp else 96.dp))
+        }
         }
     }
 }

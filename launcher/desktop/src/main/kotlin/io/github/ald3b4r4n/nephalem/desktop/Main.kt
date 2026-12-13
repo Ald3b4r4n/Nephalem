@@ -15,6 +15,7 @@ import androidx.compose.ui.window.rememberWindowState
 import io.github.ald3b4r4n.nephalem.core.GameSettings
 import io.github.ald3b4r4n.nephalem.core.ReleaseAsset
 import io.github.ald3b4r4n.nephalem.core.ReleaseInfo
+import io.github.ald3b4r4n.nephalem.core.tr
 import io.github.ald3b4r4n.nephalem.ui.AppState
 import io.github.ald3b4r4n.nephalem.ui.NephalemApp
 import io.github.ald3b4r4n.nephalem.ui.Platform
@@ -73,7 +74,7 @@ class DesktopPlatform : Platform {
 
     override suspend fun importGameData(onProgress: (Float?) -> Unit): String? {
         val chosen = withContext(Dispatchers.Main) {
-            val dialog = FileDialog(frame, "Selecione o DIABDAT.MPQ (ou hellfire.mpq)", FileDialog.LOAD)
+            val dialog = FileDialog(frame, tr("Selecione o DIABDAT.MPQ (ou hellfire.mpq)", "Select DIABDAT.MPQ (or hellfire.mpq)", "Selecciona DIABDAT.MPQ (o hellfire.mpq)"), FileDialog.LOAD)
             dialog.setFilenameFilter { _, name -> name.endsWith(".mpq", ignoreCase = true) }
             dialog.file = "*.mpq"
             dialog.isVisible = true
@@ -105,12 +106,12 @@ class DesktopPlatform : Platform {
                     }
                 }
             }
-            "Importado: ${sources.joinToString { it.name }}"
+            tr("Importado", "Imported", "Importado") + ": ${sources.joinToString { it.name }}"
         }
     }
 
     override fun launchGame(settings: GameSettings): Result<Unit> = runCatching {
-        val dir = Paths.gameDir ?: error("motor do jogo não encontrado na instalação")
+        val dir = Paths.gameDir ?: error(tr("motor do jogo não encontrado na instalação", "game engine not found in the installation", "motor del juego no encontrado en la instalación"))
         val cmd = listOf(
             File(dir, Paths.exeName()).absolutePath,
             "--data-dir", Paths.data.absolutePath,

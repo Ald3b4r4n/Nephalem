@@ -58,7 +58,7 @@ class ReleaseClient(private val repo: String, private val userAgent: String) {
         target.parentFile?.mkdirs()
         val conn = open(asset.url)
         try {
-            if (conn.responseCode !in 200..299) throw IOException("Download falhou (HTTP ${conn.responseCode})")
+            if (conn.responseCode !in 200..299) throw IOException(tr("Download falhou", "Download failed", "La descarga falló") + " (HTTP ${conn.responseCode})")
             val total = conn.contentLengthLong.takeIf { it > 0 } ?: asset.size
             var done = 0L
             var last = 0L
@@ -66,7 +66,7 @@ class ReleaseClient(private val repo: String, private val userAgent: String) {
                 target.outputStream().use { output ->
                     val buffer = ByteArray(128 * 1024)
                     while (true) {
-                        if (isCancelled()) throw InterruptedException("Cancelado")
+                        if (isCancelled()) throw InterruptedException(tr("Cancelado", "Cancelled", "Cancelado"))
                         val n = input.read(buffer)
                         if (n < 0) break
                         output.write(buffer, 0, n)
@@ -93,7 +93,7 @@ class ReleaseClient(private val repo: String, private val userAgent: String) {
         val expected = expectedHash(release, asset) ?: return
         if (sha256(file) != expected) {
             file.delete()
-            throw IOException("O arquivo baixado está corrompido (SHA-256 não confere)")
+            throw IOException(tr("O arquivo baixado está corrompido (SHA-256 não confere)", "The downloaded file is corrupted (SHA-256 mismatch)", "El archivo descargado está dañado (SHA-256 no coincide)"))
         }
     }
 

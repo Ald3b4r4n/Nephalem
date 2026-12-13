@@ -75,9 +75,54 @@ enum class ItemCategory : uint8_t {
 	Count,
 };
 
-constexpr std::string_view CategoryLabels[] = {
-	"Todos", "Armas", "Armaduras", "Joias", "Consum\xc3\xadveis", "\xc3\x9anicos", "Miss\xc3\xa3o"
+// Panel texts follow the game language: Portuguese, Spanish or English (default).
+enum class PanelLanguage : uint8_t {
+	En,
+	Pt,
+	Es,
 };
+
+PanelLanguage CurrentPanelLanguage()
+{
+	const std::string_view code = GetLanguageCode();
+	if (code.substr(0, 2) == "pt")
+		return PanelLanguage::Pt;
+	if (code.substr(0, 2) == "es")
+		return PanelLanguage::Es;
+	return PanelLanguage::En;
+}
+
+std::string_view Tr(std::string_view pt, std::string_view en, std::string_view es)
+{
+	switch (CurrentPanelLanguage()) {
+	case PanelLanguage::Pt:
+		return pt;
+	case PanelLanguage::Es:
+		return es;
+	default:
+		return en;
+	}
+}
+
+std::string_view CategoryLabel(int category)
+{
+	switch (category) {
+	case 0:
+		return Tr("Todos", "All", "Todos");
+	case 1:
+		return Tr("Armas", "Weapons", "Armas");
+	case 2:
+		return Tr("Armaduras", "Armor", "Armaduras");
+	case 3:
+		return Tr("Joias", "Jewelry", "Joyas");
+	case 4:
+		return Tr("Consum\xc3\xadveis", "Consumables", "Consumibles");
+	case 5:
+		return Tr("\xc3\x9anicos", "Uniques", "\xc3\x9anicos");
+	default:
+		return Tr("Miss\xc3\xa3o", "Quest", "Misi\xc3\xb3n");
+	}
+}
 
 struct ItemEntry {
 	std::string name;
@@ -167,6 +212,11 @@ void SetStatus(std::string text)
 	StatusTicks = SDL_GetTicks();
 }
 
+void SetStatus(std::string_view text)
+{
+	SetStatus(std::string(text));
+}
+
 ItemCategory CategoryOf(const ItemData &data)
 {
 	if (data.iClass == ICLASS_QUEST)
@@ -246,18 +296,18 @@ void GiveItemToPlayer(Item &item)
 	item.updateRequiredStatsCacheForPlayer(player);
 	if (AutoPlaceItemInInventory(player, item, true)) {
 		CalcPlrInv(player, true);
-		SetStatus(StrCat("Adicionado ao invent\xc3\xa1rio: ", item._iIName));
+		SetStatus(StrCat(Tr("Adicionado ao invent\xc3\xa1rio: ", "Added to inventory: ", "A\xc3\xb1""adido al inventario: "), item._iIName));
 		return;
 	}
 	if (ActiveItemCount >= MAXITEMS) {
-		SetStatus("Sem espa\xc3\xa7o para gerar o item.");
+		SetStatus(Tr("Sem espa\xc3\xa7o para gerar o item.", "No room to spawn the item.", "No hay espacio para crear el objeto."));
 		return;
 	}
 	const int ii = AllocateItem();
 	Items[ii] = item;
 	GetSuperItemSpace(player.position.tile, static_cast<int8_t>(ii));
 	NetSendCmdPItem(false, CMD_SPAWNITEM, Items[ii].position, Items[ii]);
-	SetStatus(StrCat("Invent\xc3\xa1rio cheio, item no ch\xc3\xa3o: ", item._iIName));
+	SetStatus(StrCat(Tr("Invent\xc3\xa1rio cheio, item no ch\xc3\xa3o: ", "Inventory full, item on the floor: ", "Inventario lleno, objeto en el suelo: "), item._iIName));
 }
 
 void SpawnBaseItem(int index, bool magic)
@@ -294,7 +344,7 @@ void SpawnUniqueItem(int uniqueIndex)
 		}
 	}
 	if (baseIndex == IDI_GOLD) {
-		SetStatus("Item base indispon\xc3\xadvel nesta vers\xc3\xa3o.");
+		SetStatus(Tr("Item base indispon\xc3\xadvel nesta vers\xc3\xa3o.", "Base item not available in this version.", "Objeto base no disponible en esta versi\xc3\xb3n."));
 		return;
 	}
 	const ItemData &baseData = AllItemsList[static_cast<size_t>(baseIndex)];
@@ -320,7 +370,7 @@ void SpawnUniqueItem(int uniqueIndex)
 		}
 	}
 	if (!found) {
-		SetStatus("N\xc3\xa3o foi poss\xc3\xadvel gerar este \xc3\xbanico.");
+		SetStatus(Tr("N\xc3\xa3o foi poss\xc3\xadvel gerar este \xc3\xbanico.", "Could not spawn this unique.", "No se pudo crear este \xc3\xbanico."));
 		return;
 	}
 	GiveItemToPlayer(item);
@@ -364,7 +414,7 @@ void AddGold(int amount)
 		}
 	}
 	CalcPlrInv(player, true);
-	SetStatus(StrCat("Ouro adicionado: ", player._pGold - before));
+	SetStatus(StrCat(Tr("Ouro adicionado: ", "Gold added: ", "Oro a\xc3\xb1""adido: "), player._pGold - before));
 }
 
 void LevelUp(int levels)
@@ -377,7 +427,7 @@ void LevelUp(int levels)
 		gained++;
 	}
 	RedrawEverything();
-	SetStatus(gained > 0 ? StrCat("N\xc3\xadvel atual: ", player.getCharacterLevel()) : std::string("N\xc3\xadvel m\xc3\xa1ximo j\xc3\xa1 atingido."));
+	SetStatus(gained > 0 ? StrCat(Tr("N\xc3\xadvel atual: ", "Current level: ", "Nivel actual: "), player.getCharacterLevel()) : std::string(Tr("N\xc3\xadvel m\xc3\xa1ximo j\xc3\xa1 atingido.", "Maximum level already reached.", "Nivel m\xc3\xa1ximo ya alcanzado.")));
 }
 
 void MaxStats()
@@ -390,7 +440,7 @@ void MaxStats()
 	player.RestoreFullLife();
 	player.RestoreFullMana();
 	RedrawEverything();
-	SetStatus("Atributos no m\xc3\xa1ximo da classe.");
+	SetStatus(Tr("Atributos no m\xc3\xa1ximo da classe.", "Attributes at class maximum.", "Atributos al m\xc3\xa1ximo de la clase."));
 }
 
 void LearnAllSpells()
@@ -404,7 +454,7 @@ void LearnAllSpells()
 		player._pSplLvl[i] = MaxSpellLevel;
 	}
 	RedrawEverything();
-	SetStatus(StrCat("Todas as magias no n\xc3\xadvel ", static_cast<int>(MaxSpellLevel), "."));
+	SetStatus(StrCat(Tr("Todas as magias no n\xc3\xadvel ", "All spells at level ", "Todos los hechizos a nivel "), static_cast<int>(MaxSpellLevel), "."));
 }
 
 void RevealMap()
@@ -412,7 +462,7 @@ void RevealMap()
 	for (int x = 0; x < DMAXX; x++)
 		for (int y = 0; y < DMAXY; y++)
 			UpdateAutomapExplorer({ x, y }, MAP_EXP_SHRINE);
-	SetStatus("Mapa do n\xc3\xadvel revelado.");
+	SetStatus(Tr("Mapa do n\xc3\xadvel revelado.", "Level map revealed.", "Mapa del nivel revelado."));
 }
 
 void IdentifyAll()
@@ -432,7 +482,7 @@ void IdentifyAll()
 		}
 	}
 	CalcPlrInv(player, true);
-	SetStatus(StrCat("Itens identificados: ", count));
+	SetStatus(StrCat(Tr("Itens identificados: ", "Items identified: ", "Objetos identificados: "), count));
 }
 
 int MaxDungeonLevel()
@@ -445,16 +495,16 @@ std::string DungeonLevelName(int level)
 	if (level == 0)
 		return "Tristram";
 	if (level <= 4)
-		return StrCat("Catedral ", level);
+		return StrCat(Tr("Catedral ", "Cathedral ", "Catedral "), level);
 	if (level <= 8)
-		return StrCat("Catacumbas ", level - 4);
+		return StrCat(Tr("Catacumbas ", "Catacombs ", "Catacumbas "), level - 4);
 	if (level <= 12)
-		return StrCat("Cavernas ", level - 8);
+		return StrCat(Tr("Cavernas ", "Caves ", "Cavernas "), level - 8);
 	if (level <= 16)
-		return StrCat("Inferno ", level - 12);
+		return StrCat(Tr("Inferno ", "Hell ", "Infierno "), level - 12);
 	if (level <= 20)
-		return StrCat("Colmeia ", level - 16);
-	return StrCat("Cripta ", level - 20);
+		return StrCat(Tr("Colmeia ", "Hive ", "Colmena "), level - 16);
+	return StrCat(Tr("Cripta ", "Crypt ", "Cripta "), level - 20);
 }
 
 void WarpToDungeon(int level)
@@ -463,7 +513,7 @@ void WarpToDungeon(int level)
 	if (level > MaxDungeonLevel())
 		return;
 	if (!setlevel && player.isOnLevel(level)) {
-		SetStatus("Voc\xc3\xaa j\xc3\xa1 est\xc3\xa1 neste n\xc3\xadvel.");
+		SetStatus(Tr("Voc\xc3\xaa j\xc3\xa1 est\xc3\xa1 neste n\xc3\xadvel.", "You are already on this level.", "Ya est\xc3\xa1s en este nivel."));
 		return;
 	}
 	CloseCheatPanel();
@@ -476,7 +526,7 @@ void WarpToQuest(int questIndex)
 	if (quest._qslvl == SL_NONE)
 		return;
 	if (setlevel && setlvlnum == quest._qslvl) {
-		SetStatus("Voc\xc3\xaa j\xc3\xa1 est\xc3\xa1 neste n\xc3\xadvel.");
+		SetStatus(Tr("Voc\xc3\xaa j\xc3\xa1 est\xc3\xa1 neste n\xc3\xadvel.", "You are already on this level.", "Ya est\xc3\xa1s en este nivel."));
 		return;
 	}
 	CloseCheatPanel();
@@ -525,7 +575,7 @@ void DrawItemsTab(const Surface &out, Rectangle body)
 	const int catCount = static_cast<int>(ItemCategory::Count);
 	const int catWidth = (body.size.width - (catCount - 1) * 4) / catCount;
 	for (int c = 0; c < catCount; c++) {
-		DrawButton(out, { { x, y }, { catWidth, 18 } }, CategoryLabels[c], IdCategoryBase + c, static_cast<int>(CurrentCategory) == c);
+		DrawButton(out, { { x, y }, { catWidth, 18 } }, CategoryLabel(c), IdCategoryBase + c, static_cast<int>(CurrentCategory) == c);
 		x += catWidth + 4;
 	}
 	y += 24;
@@ -535,10 +585,10 @@ void DrawItemsTab(const Surface &out, Rectangle body)
 	FillRect(out, searchRect.position.x, searchRect.position.y, searchRect.size.width, searchRect.size.height, PAL16_GRAY + 15);
 	DrawFrame(out, searchRect, PAL16_GRAY + 6);
 	const bool blink = (SDL_GetTicks() / 500) % 2 == 0;
-	const std::string searchLabel = SearchText.empty() ? std::string("Digite para buscar...") : StrCat(SearchText, blink ? "_" : "");
+	const std::string searchLabel = SearchText.empty() ? std::string(Tr("Digite para buscar...", "Type to search...", "Escribe para buscar...")) : StrCat(SearchText, blink ? "_" : "");
 	DrawString(out, searchLabel, { { searchRect.position.x + 6, searchRect.position.y }, { searchRect.size.width - 12, searchRect.size.height } },
 	    TextRenderOptions { .flags = Font | (SearchText.empty() ? UiFlags::ColorUiSilverDark : UiFlags::ColorWhite) | UiFlags::VerticalCenter });
-	DrawButton(out, { { body.position.x + body.size.width - 64, y }, { 64, 18 } }, "Limpar", IdClearSearch);
+	DrawButton(out, { { body.position.x + body.size.width - 64, y }, { 64, 18 } }, Tr("Limpar", "Clear", "Borrar"), IdClearSearch);
 	y += 24;
 
 	// List
@@ -563,7 +613,7 @@ void DrawItemsTab(const Surface &out, Rectangle body)
 		UiFlags color = entry.unique ? UiFlags::ColorWhitegold : (entry.category == ItemCategory::Quest ? UiFlags::ColorOrange : UiFlags::ColorWhite);
 		DrawString(out, entry.name, { { rowRect.position.x + 6, rowRect.position.y }, { rowRect.size.width - 12, rowRect.size.height } },
 		    TextRenderOptions { .flags = Font | color | UiFlags::VerticalCenter });
-		std::string_view tag = CategoryLabels[static_cast<int>(entry.category)];
+		std::string_view tag = CategoryLabel(static_cast<int>(entry.category));
 		DrawString(out, tag, { { rowRect.position.x + 6, rowRect.position.y }, { rowRect.size.width - 12, rowRect.size.height } },
 		    TextRenderOptions { .flags = Font | UiFlags::ColorUiSilverDark | UiFlags::AlignRight | UiFlags::VerticalCenter });
 		Buttons.push_back({ rowRect, IdItemBase + row });
@@ -582,7 +632,7 @@ void DrawItemsTab(const Surface &out, Rectangle body)
 		FillRect(out, sbX + 6, thumbY, 8, thumbH, PAL16_ORANGE + 4);
 	}
 
-	DrawString(out, StrCat(Filtered.size(), " itens  |  Clique: item normal  |  Bot\xc3\xa3o direito / toque longo: m\xc3\xa1gico"),
+	DrawString(out, StrCat(Filtered.size(), Tr(" itens  |  Clique: item normal  |  Bot\xc3\xa3o direito / toque longo: m\xc3\xa1gico", " items  |  Click: normal item  |  Right click / long press: magic", " objetos  |  Clic: objeto normal  |  Clic derecho / pulsaci\xc3\xb3n larga: m\xc3\xa1gico")),
 	    { { body.position.x, listBottom + 4 }, { body.size.width, 16 } },
 	    TextRenderOptions { .flags = Font | UiFlags::ColorUiSilver });
 }
@@ -597,39 +647,39 @@ void DrawPlayerTab(const Surface &out, Rectangle body)
 	const int h = 22;
 	const int gap = 6;
 
-	DrawCheckbox(out, { { left, y }, { colW, h } }, "Vida infinita (invulner\xc3\xa1vel)", InfiniteLife, IdInfLife);
-	DrawCheckbox(out, { { right, y }, { colW, h } }, "Mana infinita", InfiniteMana, IdInfMana);
+	DrawCheckbox(out, { { left, y }, { colW, h } }, Tr("Vida infinita (invulner\xc3\xa1vel)", "Infinite life (invulnerable)", "Vida infinita (invulnerable)"), InfiniteLife, IdInfLife);
+	DrawCheckbox(out, { { right, y }, { colW, h } }, Tr("Mana infinita", "Infinite mana", "Man\xc3\xa1 infinito"), InfiniteMana, IdInfMana);
 	y += h + gap;
-	DrawCheckbox(out, { { left, y }, { colW, h } }, "Pausar o jogo com o painel aberto", PauseWhileOpen, IdPause);
-	DrawButton(out, { { right, y }, { colW, h } }, "Restaurar vida e mana", IdHeal);
+	DrawCheckbox(out, { { left, y }, { colW, h } }, Tr("Pausar o jogo com o painel aberto", "Pause the game while the panel is open", "Pausar el juego con el panel abierto"), PauseWhileOpen, IdPause);
+	DrawButton(out, { { right, y }, { colW, h } }, Tr("Restaurar vida e mana", "Restore life and mana", "Restaurar vida y man\xc3\xa1"), IdHeal);
 	y += h + gap * 3;
 
-	DrawButton(out, { { left, y }, { colW, h } }, "+ 50.000 de ouro", IdGold);
-	DrawButton(out, { { right, y }, { colW, h } }, "Subir 1 n\xc3\xadvel", IdLevelUp);
+	DrawButton(out, { { left, y }, { colW, h } }, Tr("+ 50.000 de ouro", "+ 50,000 gold", "+ 50.000 de oro"), IdGold);
+	DrawButton(out, { { right, y }, { colW, h } }, Tr("Subir 1 n\xc3\xadvel", "Level up once", "Subir 1 nivel"), IdLevelUp);
 	y += h + gap;
-	DrawButton(out, { { left, y }, { colW, h } }, "Atributos no m\xc3\xa1ximo", IdMaxStats);
-	DrawButton(out, { { right, y }, { colW, h } }, "Ir ao n\xc3\xadvel m\xc3\xa1ximo", IdLevelMax);
+	DrawButton(out, { { left, y }, { colW, h } }, Tr("Atributos no m\xc3\xa1ximo", "Max attributes", "Atributos al m\xc3\xa1ximo"), IdMaxStats);
+	DrawButton(out, { { right, y }, { colW, h } }, Tr("Ir ao n\xc3\xadvel m\xc3\xa1ximo", "Go to max level", "Ir al nivel m\xc3\xa1ximo"), IdLevelMax);
 	y += h + gap;
-	DrawButton(out, { { left, y }, { colW, h } }, "Todas as magias (n\xc3\xadvel 15)", IdSpells);
-	DrawButton(out, { { right, y }, { colW, h } }, "Revelar mapa do n\xc3\xadvel", IdRevealMap);
+	DrawButton(out, { { left, y }, { colW, h } }, Tr("Todas as magias (n\xc3\xadvel 15)", "All spells (level 15)", "Todos los hechizos (nivel 15)"), IdSpells);
+	DrawButton(out, { { right, y }, { colW, h } }, Tr("Revelar mapa do n\xc3\xadvel", "Reveal level map", "Revelar mapa del nivel"), IdRevealMap);
 	y += h + gap;
-	DrawButton(out, { { left, y }, { colW, h } }, "Identificar todos os itens", IdIdentifyAll);
+	DrawButton(out, { { left, y }, { colW, h } }, Tr("Identificar todos os itens", "Identify all items", "Identificar todos los objetos"), IdIdentifyAll);
 	y += h + gap * 3;
 
-	const std::string summary = StrCat("N\xc3\xadvel ", player.getCharacterLevel(),
-	    "   Vida ", player._pHitPoints.whole(), "/", player._pMaxHP.whole(),
-	    "   Mana ", player._pMana.whole(), "/", player._pMaxMana.whole(),
-	    "   Ouro ", player._pGold);
+	const std::string summary = StrCat(Tr("N\xc3\xadvel ", "Level ", "Nivel "), player.getCharacterLevel(),
+	    Tr("   Vida ", "   Life ", "   Vida "), player._pHitPoints.whole(), "/", player._pMaxHP.whole(),
+	    Tr("   Mana ", "   Mana ", "   Man\xc3\xa1 "), player._pMana.whole(), "/", player._pMaxMana.whole(),
+	    Tr("   Ouro ", "   Gold ", "   Oro "), player._pGold);
 	DrawString(out, summary, { { left, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold });
 	y += 20;
-	const std::string attrs = StrCat("For ", player._pStrength, "   Mag ", player._pMagic, "   Des ", player._pDexterity, "   Vit ", player._pVitality);
+	const std::string attrs = StrCat(Tr("For ", "Str ", "Fue "), player._pStrength, "   Mag ", player._pMagic, Tr("   Des ", "   Dex ", "   Des "), player._pDexterity, "   Vit ", player._pVitality);
 	DrawString(out, attrs, { { left, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorUiSilver });
 }
 
 void DrawWarpTab(const Surface &out, Rectangle body)
 {
 	int y = body.position.y;
-	DrawString(out, "Masmorra", { { body.position.x, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold });
+	DrawString(out, Tr("Masmorra", "Dungeon", "Mazmorra"), { { body.position.x, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold });
 	y += 18;
 	const int cols = 5;
 	const int bw = (body.size.width - (cols - 1) * 4) / cols;
@@ -644,7 +694,7 @@ void DrawWarpTab(const Surface &out, Rectangle body)
 	}
 	y += ((levels / cols) + 1) * (bh + 4) + 8;
 
-	DrawString(out, "N\xc3\xadveis de miss\xc3\xa3o", { { body.position.x, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold });
+	DrawString(out, Tr("N\xc3\xadveis de miss\xc3\xa3o", "Quest levels", "Niveles de misi\xc3\xb3n"), { { body.position.x, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold });
 	y += 18;
 	const int qcols = 3;
 	const int qbw = (body.size.width - (qcols - 1) * 4) / qcols;
@@ -710,11 +760,11 @@ void HandleButton(int id, bool alternate)
 		break;
 	case IdInfLife:
 		InfiniteLife = !InfiniteLife;
-		SetStatus(InfiniteLife ? "Vida infinita ativada." : "Vida infinita desativada.");
+		SetStatus(InfiniteLife ? Tr("Vida infinita ativada.", "Infinite life on.", "Vida infinita activada.") : Tr("Vida infinita desativada.", "Infinite life off.", "Vida infinita desactivada."));
 		break;
 	case IdInfMana:
 		InfiniteMana = !InfiniteMana;
-		SetStatus(InfiniteMana ? "Mana infinita ativada." : "Mana infinita desativada.");
+		SetStatus(InfiniteMana ? Tr("Mana infinita ativada.", "Infinite mana on.", "Man\xc3\xa1 infinito activado.") : Tr("Mana infinita desativada.", "Infinite mana off.", "Man\xc3\xa1 infinito desactivado."));
 		break;
 	case IdPause:
 		PauseWhileOpen = !PauseWhileOpen;
@@ -724,7 +774,7 @@ void HandleButton(int id, bool alternate)
 		MyPlayer->RestoreFullMana();
 		RedrawComponent(PanelDrawComponent::Health);
 		RedrawComponent(PanelDrawComponent::Mana);
-		SetStatus("Vida e mana restauradas.");
+		SetStatus(Tr("Vida e mana restauradas.", "Life and mana restored.", "Vida y man\xc3\xa1 restaurados."));
 		break;
 	case IdGold:
 		AddGold(50000);
@@ -1010,12 +1060,12 @@ void DrawCheatPanel(const Surface &out)
 	// Header
 	const Rectangle header { { panel.position.x + 4, panel.position.y + 4 }, { panel.size.width - 8, 22 } };
 	FillRect(out, header.position.x, header.position.y, header.size.width, header.size.height, PAL16_RED + 12);
-	DrawString(out, "NEPHALEM  \xe2\x80\x94  Painel de Trapa\xc3\xa7""as", header,
+	DrawString(out, StrCat("NEPHALEM  \xe2\x80\x94  ", Tr("Painel de Trapa\xc3\xa7""as", "Cheat Panel", "Panel de Trucos")), header,
 	    TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold | UiFlags::AlignCenter | UiFlags::VerticalCenter });
 	DrawButton(out, { { header.position.x + header.size.width - 22, header.position.y + 2 }, { 18, 18 } }, "X", IdClose);
 
 	// Tabs
-	constexpr std::string_view TabLabels[] = { "Itens", "Jogador", "Warp" };
+	const std::string_view TabLabels[] = { Tr("Itens", "Items", "Objetos"), Tr("Jogador", "Player", "Jugador"), "Warp" };
 	const int tabY = header.position.y + header.size.height + 6;
 	const int tabW = (panel.size.width - 16 - 8) / 3;
 	for (int t = 0; t < 3; t++) {
@@ -1040,7 +1090,7 @@ void DrawCheatPanel(const Surface &out)
 	if (!StatusText.empty() && SDL_GetTicks() - StatusTicks < 4000) {
 		DrawString(out, StatusText, footer, TextRenderOptions { .flags = Font | UiFlags::ColorYellow | UiFlags::VerticalCenter });
 	} else {
-		DrawString(out, "Insert/F10: abrir/fechar   Tab: trocar aba   Esc: fechar", footer,
+		DrawString(out, Tr("Insert/F10: abrir/fechar   Tab: trocar aba   Esc: fechar", "Insert/F10: open/close   Tab: switch tab   Esc: close", "Insert/F10: abrir/cerrar   Tab: cambiar pesta\xc3\xb1""a   Esc: cerrar"), footer,
 		    TextRenderOptions { .flags = Font | UiFlags::ColorUiSilverDark | UiFlags::VerticalCenter });
 	}
 }

@@ -24,6 +24,7 @@ import androidx.core.content.FileProvider
 import io.github.ald3b4r4n.nephalem.core.GameSettings
 import io.github.ald3b4r4n.nephalem.core.ReleaseAsset
 import io.github.ald3b4r4n.nephalem.core.ReleaseInfo
+import io.github.ald3b4r4n.nephalem.core.tr
 import io.github.ald3b4r4n.nephalem.ui.AppState
 import io.github.ald3b4r4n.nephalem.ui.NephalemApp
 import io.github.ald3b4r4n.nephalem.ui.Platform
@@ -83,7 +84,7 @@ class MainActivity : ComponentActivity() {
         }
 
         override fun openFolder(dir: File) {
-            appState?.message("Os arquivos do jogo ficam em ${dir.absolutePath}")
+            appState?.message(tr("Os arquivos do jogo ficam em", "Game files are in", "Los archivos del juego están en") + " ${dir.absolutePath}")
         }
 
         override val updateDir: File get() = File(cacheDir, "updates").apply { mkdirs() }
@@ -154,7 +155,7 @@ class MainActivity : ComponentActivity() {
     private fun copyMpqs(uris: List<Uri>, onProgress: (Float?) -> Unit): String {
         val picked = uris.mapNotNull { uri -> displayName(uri)?.let { uri to it } }
             .filter { (_, name) -> name.endsWith(".mpq", ignoreCase = true) }
-        if (picked.isEmpty()) throw IOException("Selecione arquivos .MPQ (ex.: DIABDAT.MPQ)")
+        if (picked.isEmpty()) throw IOException(tr("Selecione arquivos .MPQ (ex.: DIABDAT.MPQ)", "Select .MPQ files (e.g. DIABDAT.MPQ)", "Selecciona archivos .MPQ (p. ej. DIABDAT.MPQ)"))
         val total = picked.sumOf { sizeOf(it.first) }.coerceAtLeast(1)
         var done = 0L
         for ((uri, name) in picked) {
@@ -172,26 +173,26 @@ class MainActivity : ComponentActivity() {
                         onProgress((done.toFloat() / total).coerceAtMost(1f))
                     }
                 }
-            } ?: throw IOException("Não foi possível ler $name")
+            } ?: throw IOException(tr("Não foi possível ler", "Could not read", "No se pudo leer") + " $name")
             target.delete()
-            if (!tmp.renameTo(target)) throw IOException("Falha ao gravar $name")
+            if (!tmp.renameTo(target)) throw IOException(tr("Falha ao gravar", "Failed to write", "Error al escribir") + " $name")
         }
-        return "Importado: ${picked.joinToString { it.second }}"
+        return tr("Importado", "Imported", "Importado") + ": ${picked.joinToString { it.second }}"
     }
 
     private fun verifyApk(apk: File) {
         val flags = if (Build.VERSION.SDK_INT >= 28) PackageManager.GET_SIGNING_CERTIFICATES else 0
         val archive = packageManager.getPackageArchiveInfo(apk.path, flags)
-            ?: run { apk.delete(); throw IOException("O arquivo baixado não é um APK válido") }
+            ?: run { apk.delete(); throw IOException(tr("O arquivo baixado não é um APK válido", "The downloaded file is not a valid APK", "El archivo descargado no es un APK válido")) }
         if (archive.packageName != packageName) {
             apk.delete()
-            throw IOException("O APK é de outro aplicativo")
+            throw IOException(tr("O APK é de outro aplicativo", "The APK belongs to another app", "El APK es de otra aplicación"))
         }
         val a = signatures(archive)
         val b = signatures(packageManager.getPackageInfo(packageName, flags))
         if (a.isNotEmpty() && b.isNotEmpty() && a != b) {
             apk.delete()
-            throw IOException("Assinatura diferente da instalada: atualização recusada")
+            throw IOException(tr("Assinatura diferente da instalada: atualização recusada", "Signature differs from the installed app: update refused", "Firma distinta de la instalada: actualización rechazada"))
         }
     }
 

@@ -15,6 +15,16 @@
   <a href="https://github.com/Ald3b4r4n/Nephalem/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Ald3b4r4n/Nephalem/total?color=e0a030"></a>
 </p>
 
+**English:** Diablo and Hellfire for Windows and Android with a new launcher, an in-game cheat
+panel, AMD FSR 1.0 upscaling and automatic updates. The app and the cheat panel are available in
+English, Portuguese and Spanish. Game data is not included: you need `DIABDAT.MPQ` from your
+original copy of Diablo.
+
+**Español:** Diablo y Hellfire para Windows y Android con un launcher nuevo, panel de trucos dentro
+del juego, escalado AMD FSR 1.0 y actualizaciones automáticas. La app y el panel de trucos están en
+español, inglés y portugués. Los datos del juego no están incluidos: necesitas el `DIABDAT.MPQ` de
+tu copia original de Diablo.
+
 > **Os dados do jogo não estão incluídos.** É preciso o `DIABDAT.MPQ` da sua cópia original
 > de Diablo (GOG ou CD). Para o Hellfire, também `hellfire.mpq`, `hfmonk.mpq`, `hfmusic.mpq`
 > e `hfvoice.mpq`. O launcher importa os arquivos para você.
@@ -35,6 +45,8 @@ Na página de [releases](https://github.com/Ald3b4r4n/Nephalem/releases/latest):
 
 ### Launcher (Kotlin + Compose, desktop e Android)
 - Interface responsiva: trilho lateral em telas largas, barra inferior no celular.
+- Em português, inglês e espanhol (seletor na tela inicial). O idioma escolhido vale também para o
+  jogo e para o painel de trapaças.
 - Importação dos MPQs, escolha entre Diablo e Hellfire e botão **Jogar**.
 - Tela **Gráficos**: filtro de upscale, resolução interna, nitidez, VSync, tela cheia,
   escala inteira, contador de FPS e opção para pular as aberturas.

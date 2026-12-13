@@ -20,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material.icons.rounded.SystemUpdate
@@ -48,6 +49,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ald3b4r4n.nephalem.core.GameEdition
+import io.github.ald3b4r4n.nephalem.core.Language
+import io.github.ald3b4r4n.nephalem.core.tr
 import io.github.ald3b4r4n.nephalem.ui.AppState
 import io.github.ald3b4r4n.nephalem.ui.ImportState
 import io.github.ald3b4r4n.nephalem.ui.Screen
@@ -82,8 +85,8 @@ fun HomeScreen(state: AppState, wide: Boolean, compactHeight: Boolean) {
                     Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.SystemUpdate, null, tint = Brand.Gold)
                         Spacer(Modifier.width(12.dp))
-                        Text("Nova versão ${s.release.version} disponível", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                        TextButton(onClick = { state.go(Screen.ABOUT) }) { Text("Atualizar") }
+                        Text(tr("Nova versão ${s.release.version} disponível", "New version ${s.release.version} available", "Nueva versión ${s.release.version} disponible"), Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        TextButton(onClick = { state.go(Screen.ABOUT) }) { Text(tr("Atualizar", "Update", "Actualizar")) }
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -113,13 +116,13 @@ fun HomeScreen(state: AppState, wide: Boolean, compactHeight: Boolean) {
                 textAlign = if (wide) TextAlign.Start else TextAlign.Center,
             )
             Text(
-                "As trevas de Tristram, remasterizadas.",
+                tr("As trevas de Tristram, remasterizadas.", "The darkness of Tristram, remastered.", "Las tinieblas de Tristram, remasterizadas."),
                 style = MaterialTheme.typography.titleMedium,
                 color = Color(0xFFE9D8CF),
                 textAlign = if (wide) TextAlign.Start else TextAlign.Center,
             )
             Text(
-                "Baseado no DevilutionX · FSR 1.0 · Painel de trapaças",
+                tr("Baseado no DevilutionX · FSR 1.0 · Painel de trapaças", "Based on DevilutionX · FSR 1.0 · Cheat panel", "Basado en DevilutionX · FSR 1.0 · Panel de trucos"),
                 style = MaterialTheme.typography.bodySmall,
                 color = Brand.Ash,
             )
@@ -127,7 +130,7 @@ fun HomeScreen(state: AppState, wide: Boolean, compactHeight: Boolean) {
             Spacer(Modifier.height(if (compactHeight) 16.dp else 32.dp))
 
             FireButton(
-                text = if (data.ready) "JOGAR" else "IMPORTAR DADOS",
+                text = if (data.ready) tr("JOGAR", "PLAY", "JUGAR") else tr("IMPORTAR DADOS", "IMPORT DATA", "IMPORTAR DATOS"),
                 icon = if (data.ready) Icons.Rounded.PlayArrow else Icons.Rounded.FolderOpen,
                 enabled = import is ImportState.Idle,
                 modifier = Modifier.widthIn(min = 260.dp),
@@ -157,36 +160,60 @@ fun HomeScreen(state: AppState, wide: Boolean, compactHeight: Boolean) {
                         Icon(Icons.Rounded.Storage, null, tint = Brand.Gold)
                         Spacer(Modifier.width(12.dp))
                         Column(Modifier.weight(1f)) {
-                            Text("Dados do jogo", style = MaterialTheme.typography.titleSmall)
+                            Text(tr("Dados do jogo", "Game data", "Datos del juego"), style = MaterialTheme.typography.titleSmall)
                             Text(
                                 data.diabdat?.let { "${it.name} · ${it.length() / (1024 * 1024)} MB" }
-                                    ?: "O Nephalem precisa do DIABDAT.MPQ do seu Diablo original (CD ou GOG).",
+                                    ?: tr(
+                                        "O Nephalem precisa do DIABDAT.MPQ do seu Diablo original (CD ou GOG).",
+                                        "Nephalem needs DIABDAT.MPQ from your original Diablo (CD or GOG).",
+                                        "Nephalem necesita el DIABDAT.MPQ de tu Diablo original (CD o GOG).",
+                                    ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        StatusPill(if (data.ready) "Pronto" else "Faltando", data.ready)
+                        StatusPill(if (data.ready) tr("Pronto", "Ready", "Listo") else tr("Faltando", "Missing", "Falta"), data.ready)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        StatusPill(if (data.hasHellfire) "Hellfire instalado" else "Hellfire opcional", data.hasHellfire)
-                        StatusPill("Filtro: ${settings.filter.label}", true)
+                        StatusPill(
+                            if (data.hasHellfire) tr("Hellfire instalado", "Hellfire installed", "Hellfire instalado") else tr("Hellfire opcional", "Hellfire optional", "Hellfire opcional"),
+                            data.hasHellfire,
+                        )
+                        StatusPill(tr("Filtro", "Filter", "Filtro") + ": ${settings.filter.label}", true)
                         StatusPill(settings.renderScale.label, true)
                     }
                     when (val s = import) {
                         is ImportState.Running -> {
-                            Text("Copiando arquivos…", style = MaterialTheme.typography.bodySmall)
+                            Text(tr("Copiando arquivos…", "Copying files…", "Copiando archivos…"), style = MaterialTheme.typography.bodySmall)
                             ProgressBar(s.progress ?: 0f, indeterminate = s.progress == null)
                         }
                         ImportState.Idle -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilledTonalButton(onClick = { state.importData() }) {
                                 Icon(Icons.Rounded.FolderOpen, null, Modifier.size(18.dp))
                                 Spacer(Modifier.width(8.dp))
-                                Text(if (data.ready) "Trocar / adicionar MPQ" else "Selecionar DIABDAT.MPQ")
+                                Text(if (data.ready) tr("Trocar / adicionar MPQ", "Change / add MPQ", "Cambiar / añadir MPQ") else tr("Selecionar DIABDAT.MPQ", "Select DIABDAT.MPQ", "Seleccionar DIABDAT.MPQ"))
                             }
                             if (state.platform.isDesktop) {
-                                TextButton(onClick = { state.platform.openFolder(state.platform.dataDir) }) { Text("Abrir pasta") }
+                                TextButton(onClick = { state.platform.openFolder(state.platform.dataDir) }) { Text(tr("Abrir pasta", "Open folder", "Abrir carpeta")) }
                             }
                         }
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+
+            // Idioma do launcher e do jogo
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Rounded.Language, null, tint = Brand.Ash, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(10.dp))
+                SingleChoiceSegmentedButtonRow {
+                    Language.entries.forEachIndexed { i, lang ->
+                        SegmentedButton(
+                            selected = settings.language == lang,
+                            onClick = { state.setLanguage(lang) },
+                            shape = SegmentedButtonDefaults.itemShape(i, Language.entries.size),
+                            label = { Text(lang.label, style = MaterialTheme.typography.labelMedium) },
+                        )
                     }
                 }
             }
