@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.3
+- Windows: corrige "Failed loading SDL3 library" ao iniciar o jogo; o pacote agora inclui
+  o SDL3.dll que o SDL2.dll (sdl2-compat) carrega.
+
 ## 1.1.2
 - Launcher Android: a arte aparece inteira na tela inicial, sob o título, e se funde ao
   fundo escuro em vez de ser cortada.

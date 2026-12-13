@@ -26,9 +26,20 @@ cp -r "$build/assets" "$stage/"
 strip "$stage/devilutionx.exe" || true
 
 # DLLs do UCRT64 que o executável usa (ldd resolve as dependências transitivas).
-ldd "$build/devilutionx.exe" | awk '/\/ucrt64\/bin\//{print $3}' | sort -u | while read -r dll; do
+# O SDL2.dll do MSYS2 é o sdl2-compat, que carrega o SDL3.dll em tempo de execução
+# (o ldd não enxerga), então o SDL3.dll e as dependências dele vão junto.
+bins=("$build/devilutionx.exe")
+[ -f /ucrt64/bin/SDL3.dll ] && bins+=(/ucrt64/bin/SDL3.dll)
+for bin in "${bins[@]}"; do
+	ldd "$bin" | awk '/\/ucrt64\/bin\//{print $3}'
+	case "$bin" in /ucrt64/*) echo "$bin" ;; esac
+done | sort -u | while read -r dll; do
 	cp "$dll" "$stage/"
 done
+if [ -f "$stage/SDL2.dll" ] && [ -f /ucrt64/bin/SDL3.dll ] && [ ! -f "$stage/SDL3.dll" ]; then
+	echo "SDL3.dll ausente no pacote" >&2
+	exit 1
+fi
 cp "$root/LICENSE.md" "$stage/"
 echo "Motor pronto em $stage"
 ls "$stage"
