@@ -492,5 +492,6 @@ uwp-project/Assets/ui_art
 /launcher/*.keystore
 /launcher/desktop/game-resources/windows/
 /launcher/*.log
-/dist/
+/release/
+/full-build.log
 hs_err_pid*.log

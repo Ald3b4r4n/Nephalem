@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-	Publica o conteúdo de dist\ como release do GitHub (Ald3b4r4n/Nephalem).
+	Publica o conteúdo de release\ como release do GitHub (Ald3b4r4n/Nephalem).
 	Rode antes o build.ps1. O auto updater do launcher lê a release "latest".
 
 .EXAMPLE
@@ -14,14 +14,14 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 $launcher = Split-Path -Parent $PSScriptRoot
-$dist = Join-Path (Split-Path -Parent $launcher) 'dist'
+$dist = Join-Path (Split-Path -Parent $launcher) 'release'
 
 if (-not $Version) {
 	$Version = (Select-String -Path (Join-Path $launcher 'gradle.properties') -Pattern '^nephalem\.version=(.+)$').Matches[0].Groups[1].Value.Trim()
 }
 $files = Get-ChildItem $dist -File | Where-Object { $_.Name -like "Nephalem-$Version-*" -or $_.Name -eq 'SHA256SUMS.txt' }
 if (-not $files) { throw "Nenhum pacote da versão $Version em $dist. Rode o build.ps1 primeiro." }
-if ($files | Where-Object { $_.Name -match '\.mpq$' }) { throw 'dist\ contém MPQ: os dados do jogo nunca são publicados.' }
+if ($files | Where-Object { $_.Name -match '\.mpq$' }) { throw 'release\ contém MPQ: os dados do jogo nunca são publicados.' }
 if (-not $Notes) { $Notes = "Nephalem $Version. Requer o DIABDAT.MPQ da sua cópia original de Diablo (não incluso)." }
 
 & gh release create "v$Version" @($files.FullName) --repo $Repo --title "Nephalem $Version" --notes $Notes --latest

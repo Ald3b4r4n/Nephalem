@@ -2,8 +2,8 @@
 .SYNOPSIS
 	Compila o Nephalem completo: motor Windows (MSYS2), APK Android (Gradle + NDK, sem
 	emulador nem Android Studio) e instaladores Windows (jpackage). Copia os pacotes para
-	dist\ na raiz do repositório e apaga todos os resíduos de build: ao final fica só a
-	build atual em dist\.
+	release\ na raiz do repositório e apaga todos os resíduos de build: ao final fica só a
+	build atual em release\.
 
 .EXAMPLE
 	.\launcher\scripts\build.ps1                 # versão do launcher\gradle.properties
@@ -18,7 +18,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $launcher = Split-Path -Parent $PSScriptRoot
 $repo = Split-Path -Parent $launcher
-$dist = Join-Path $repo 'dist'
+$dist = Join-Path $repo 'release'
 Set-Location $launcher
 
 if (-not $Version) {
@@ -31,7 +31,7 @@ if (Test-Path $JavaHome) { $env:JAVA_HOME = $JavaHome }
 if (Test-Path $AndroidSdk) { $env:ANDROID_HOME = $AndroidSdk }
 Write-Host "==> Nephalem $Version" -ForegroundColor Cyan
 
-# Somente a build atual fica em dist\.
+# Somente a build atual fica em release\.
 if (Test-Path $dist) { Remove-Item $dist -Recurse -Force }
 New-Item -ItemType Directory $dist | Out-Null
 
@@ -78,5 +78,5 @@ finally {
 	Remove-Residue
 }
 
-Write-Host "`n==> Pacotes em dist\:" -ForegroundColor Green
+Write-Host "`n==> Pacotes em release\:" -ForegroundColor Green
 Get-ChildItem $dist | Format-Table Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } } -AutoSize

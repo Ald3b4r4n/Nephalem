@@ -72,8 +72,8 @@ Não é preciso Android Studio nem emulador: o APK é gerado só pelo Gradle.
 
 ```powershell
 # Uma vez: crie launcher\keystore.properties apontando para o seu keystore de release.
-.\launcher\scripts\build.ps1            # motor + APK + instaladores em dist\, e limpa os resíduos
-.\launcher\scripts\release.ps1          # publica dist\ como release no GitHub
+.\launcher\scripts\build.ps1            # motor + APK + instaladores em release\, e limpa os resíduos
+.\launcher\scripts\release.ps1          # publica release\ como release no GitHub
 ```
 
 Estrutura:
