@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+- Launcher: títulos e textos que apareciam quase pretos no fundo escuro agora usam a cor clara do tema.
+- Notas de atualização sem marcação markdown e só no idioma escolhido.
+
 ## 1.1.0
 - Launcher em português, inglês e espanhol, com seletor de idioma na tela inicial
   (padrão: idioma do sistema).

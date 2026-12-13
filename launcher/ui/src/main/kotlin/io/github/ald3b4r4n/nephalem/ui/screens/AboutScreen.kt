@@ -328,7 +328,7 @@ fun UpdateCard(updater: Updater, modifier: Modifier = Modifier, compact: Boolean
                     Header(Icons.Rounded.NewReleases, tr("Nova versão", "New version", "Nueva versión") + " ${s.release.version}", tr("Instalada", "Installed", "Instalada") + ": ${updater.currentVersion}$size")
                     if (!compact && s.release.notes.isNotBlank()) {
                         Text(
-                            s.release.notes.lines().filterNot { it.startsWith("|") || it.startsWith("---") }.joinToString("\n").trim(),
+                            releaseNotesText(s.release.notes),
                             style = MaterialTheme.typography.bodySmall,
                             modifier = Modifier.heightIn(max = 160.dp).verticalScroll(rememberScrollState()),
                         )
@@ -405,4 +405,26 @@ private fun LicenseLine(title: String, detail: String) {
         Text(title, style = MaterialTheme.typography.titleSmall)
         Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
+}
+
+/**
+ * Notas da release em texto simples: se houver parágrafos "**Português:**", "**English:**" e "**Español:**",
+ * mostra só o do idioma atual; remove a marcação markdown.
+ */
+private fun releaseNotesText(notes: String): String {
+    val marker = Regex("""^\*\*(Português|English|Español):\*\*\s*""")
+    val paragraphs = notes.split(Regex("""\n\s*\n""")).map { it.trim() }.filter { it.isNotEmpty() }
+    val wanted = tr("Português", "English", "Español")
+    val mine = paragraphs.firstOrNull { marker.find(it)?.groupValues?.get(1) == wanted }
+    val chosen = if (mine != null) {
+        // Parágrafo do idioma + trechos comuns (sem marcador de idioma).
+        listOf(mine.replace(marker, "")) + paragraphs.filter { marker.find(it) == null }
+    } else {
+        paragraphs
+    }
+    return chosen.joinToString("\n\n")
+        .lines()
+        .filterNot { it.startsWith("|") || it.startsWith("---") }
+        .joinToString("\n") { it.replace("**", "").replace(Regex("^#+\\s*"), "").replace(Regex("^[-*]\\s+"), "• ") }
+        .trim()
 }

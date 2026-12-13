@@ -1,5 +1,6 @@
 package io.github.ald3b4r4n.nephalem.ui.theme
 
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
@@ -100,6 +101,9 @@ fun NephalemTheme(content: @Composable () -> Unit) {
         track = Color(0xFF2E1E1D),
     )
     CompositionLocalProvider(LocalNephalemColors provides extra) {
-        MaterialTheme(colorScheme = Scheme, typography = NephalemTypography, content = content)
+        MaterialTheme(colorScheme = Scheme, typography = NephalemTypography) {
+            // A raiz do app não é uma Surface: sem isto, textos sem cor explícita saem pretos no fundo escuro.
+            CompositionLocalProvider(LocalContentColor provides Scheme.onBackground, content = content)
+        }
     }
 }
