@@ -48,6 +48,7 @@
 #include "objects.h"
 #include "options.h"
 #include "player.h"
+#include "nephalem/cheat_panel.hpp"
 #include "qol/autopickup.h"
 #include "qol/stash.h"
 #include "spells.h"
@@ -2637,6 +2638,10 @@ void StartPlrHit(Player &player, Fixed26_6 dam, bool forcehit)
 
 void StartPlayerKill(Player &player, DeathReason deathReason)
 {
+	if (&player == MyPlayer && nephalem::CheatInfiniteLife()) {
+		player.RestoreFullLife();
+		return;
+	}
 	if (player.hasNoLife() && player._pmode == PM_DEATH) {
 		return;
 	}
@@ -2791,6 +2796,9 @@ void StripTopGold(Player &player)
 
 void ApplyPlrDamage(DamageType damageType, Player &player, Fixed26_6 dam, int minHP /*= 0*/, DeathReason deathReason /*= DeathReason::MonsterOrTrap*/)
 {
+	if (&player == MyPlayer && nephalem::CheatInfiniteLife()) {
+		return;
+	}
 	Fixed26_6 totalDamage = dam;
 	if (&player == MyPlayer && !player.hasNoLife()) {
 		lua::OnPlayerTakeDamage(&player, totalDamage.raw(), static_cast<int>(damageType));

@@ -1,4 +1,5 @@
 #include "utils/display.h"
+#include "nephalem/upscale_filter.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -789,6 +790,7 @@ void ReinitializeRenderer()
 	if (*GetOptions().Graphics.upscale) {
 		// We don't recreate the renderer, because this can result in a freezing (not refreshing) rendering
 		if (renderer == nullptr) {
+			nephalem::PrepareRendererHints();
 #ifdef USE_SDL3
 			renderer = SDL_CreateRenderer(ghMainWnd, nullptr);
 #else

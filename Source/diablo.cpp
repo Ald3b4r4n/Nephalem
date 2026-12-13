@@ -43,6 +43,7 @@
 #include "controls/plrctrls.h"
 #include "controls/remap_keyboard.h"
 #include "diablo.h"
+#include "nephalem/cheat_panel.hpp"
 #include "diablo_msg.hpp"
 #include "discord/discord.h"
 #include "doom.h"
@@ -754,6 +755,9 @@ void PrepareForFadeIn()
 
 void GameEventHandler(const SDL_Event &event, uint16_t modState)
 {
+	if (nephalem::CheatPanelHandleEvent(event)) {
+		return;
+	}
 	[[maybe_unused]] const Options &options = GetOptions();
 	StaticVector<ControllerButtonEvent, 4> ctrlEvents = ToControllerButtonEvents(event);
 	for (const ControllerButtonEvent ctrlEvent : ctrlEvents) {
@@ -1544,6 +1548,9 @@ void UpdateMonsterLights()
 
 void GameLogic()
 {
+	if (nephalem::CheatPanelPausesGame()) {
+		return;
+	}
 	if (!ProcessInput()) {
 		return;
 	}
@@ -1551,6 +1558,7 @@ void GameLogic()
 		gGameLogicStep = GameLogicStep::ProcessPlayers;
 		ProcessPlayers();
 	}
+	nephalem::CheatsGameTick();
 	if (leveltype != DTYPE_TOWN) {
 		gGameLogicStep = GameLogicStep::ProcessMonsters;
 #ifdef _DEBUG

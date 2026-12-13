@@ -73,6 +73,15 @@ enum class ScalingQuality : uint8_t {
 	AnisotropicFiltering,
 };
 
+/** Nephalem: GPU post-processing filter used when upscaling. */
+enum class UpscaleFilter : uint8_t {
+	Off,
+	Fsr,
+	Sharpen,
+	SharpPixels,
+	Crt,
+};
+
 enum class FrameRateControl : uint8_t {
 	None = 0,
 #ifndef USE_SDL1
@@ -556,6 +565,10 @@ struct GraphicsOptions : OptionCategoryBase {
 	OptionEntryEnum<ScalingQuality> scaleQuality;
 	/** @brief Only scale by values divisible by the width and height. */
 	OptionEntryBoolean integerScaling;
+	/** @brief Nephalem: GPU upscale filter (FSR 1.0, sharpen, pixel art, CRT). */
+	OptionEntryEnum<UpscaleFilter> upscaleFilter;
+	/** @brief Nephalem: RCAS sharpness for the FSR / sharpen filters (0 = max, 20 = soft). */
+	OptionEntryInt<int> upscaleSharpness;
 #endif
 	/** @brief Limit frame rate either for vsync or CPU load. */
 	OptionEntryEnum<FrameRateControl> frameRateControl;

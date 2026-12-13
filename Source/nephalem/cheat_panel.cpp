@@ -1,0 +1,1043 @@
+/**
+ * @file nephalem/cheat_panel.cpp
+ *
+ * Nephalem: in-game cheat panel.
+ *
+ * Tabs:
+ *  - Itens:   every base item, magic variant and unique item known by the game.
+ *  - Jogador: infinite life/mana, gold, level, attributes, spells, map.
+ *  - Warp:    every dungeon level and quest level.
+ */
+#include "nephalem/cheat_panel.hpp"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstdint>
+#include <random>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "automap.h"
+#include "control/control.hpp"
+#include "diablo.h"
+#include "engine/backbuffer_state.hpp"
+#include "engine/palette.h"
+#include "engine/random.hpp"
+#include "engine/rectangle.hpp"
+#include "engine/render/primitive_render.hpp"
+#include "engine/render/text_render.hpp"
+#include "game_mode.hpp"
+#include "inv.h"
+#include "items.h"
+#include "levels/dun_tile_data.hpp"
+#include "levels/gendung.h"
+#include "levels/setmaps.h"
+#include "msg.h"
+#include "multi.h"
+#include "player.h"
+#include "quests.h"
+#include "spells.h"
+#include "tables/itemdat.h"
+#include "tables/questdat.hpp"
+#include "utils/display.h"
+#include "utils/is_of.hpp"
+#include "utils/language.h"
+#include "utils/sdl_compat.h"
+#include "utils/str_case.hpp"
+#include "utils/str_cat.hpp"
+#include "utils/ui_fwd.h"
+
+namespace devilution {
+
+// Defined in player.cpp (declared there only for debug builds).
+void NextPlrLevel(Player &player);
+
+namespace nephalem {
+
+namespace {
+
+enum class Tab : uint8_t {
+	Items,
+	Player,
+	Warp,
+};
+
+enum class ItemCategory : uint8_t {
+	All,
+	Weapons,
+	Armor,
+	Jewelry,
+	Consumables,
+	Uniques,
+	Quest,
+	Count,
+};
+
+constexpr std::string_view CategoryLabels[] = {
+	"Todos", "Armas", "Armaduras", "Joias", "Consum\xc3\xadveis", "\xc3\x9anicos", "Miss\xc3\xa3o"
+};
+
+struct ItemEntry {
+	std::string name;
+	std::string search;
+	ItemCategory category;
+	bool unique;
+	int index;
+};
+
+struct Button {
+	Rectangle rect;
+	int id;
+};
+
+bool PanelOpen = false;
+bool InfiniteLife = false;
+bool InfiniteMana = false;
+bool PauseWhileOpen = true;
+Tab CurrentTab = Tab::Items;
+ItemCategory CurrentCategory = ItemCategory::All;
+std::string SearchText;
+int Scroll = 0;
+std::vector<ItemEntry> AllEntries;
+std::vector<int> Filtered;
+bool EntriesBuilt = false;
+bool EntriesHellfire = false;
+std::string StatusText;
+uint32_t StatusTicks = 0;
+std::mt19937 PanelRng { static_cast<uint32_t>(std::chrono::steady_clock::now().time_since_epoch().count()) };
+
+// Button ids
+constexpr int IdClose = 1;
+constexpr int IdTabBase = 10;       // + Tab
+constexpr int IdCategoryBase = 20;  // + ItemCategory
+constexpr int IdScrollUp = 40;
+constexpr int IdScrollDown = 41;
+constexpr int IdClearSearch = 42;
+constexpr int IdItemBase = 1000;    // + row (left click = normal, right click = magic)
+constexpr int IdInfLife = 100;
+constexpr int IdInfMana = 101;
+constexpr int IdGold = 102;
+constexpr int IdLevelUp = 103;
+constexpr int IdLevelMax = 104;
+constexpr int IdMaxStats = 105;
+constexpr int IdSpells = 106;
+constexpr int IdRevealMap = 107;
+constexpr int IdHeal = 108;
+constexpr int IdPause = 109;
+constexpr int IdIdentifyAll = 110;
+constexpr int IdWarpDungeonBase = 200; // + level (0..24)
+constexpr int IdWarpQuestBase = 300;   // + quest index
+
+std::vector<Button> Buttons;
+int ItemRowsVisible = 0;
+
+constexpr int LineHeight = 16;
+constexpr UiFlags Font = UiFlags::FontSize12;
+
+Rectangle ToggleButtonRect()
+{
+	const int w = 78;
+	const int h = 18;
+	return { { gnScreenWidth - w - 6, 6 }, { w, h } };
+}
+
+Rectangle PanelRect()
+{
+	const int w = std::min(620, gnScreenWidth - 16);
+	const int h = std::min(440, gnScreenHeight - 40);
+	return { { (gnScreenWidth - w) / 2, std::max(30, (gnScreenHeight - h) / 2 - 20) }, { w, h } };
+}
+
+bool CheatsAllowed()
+{
+	return !gbIsMultiplayer && gbRunGame && MyPlayer != nullptr;
+}
+
+void SetStatus(std::string text)
+{
+	StatusText = std::move(text);
+	StatusTicks = SDL_GetTicks();
+}
+
+ItemCategory CategoryOf(const ItemData &data)
+{
+	if (data.iClass == ICLASS_QUEST)
+		return ItemCategory::Quest;
+	if (data.iClass == ICLASS_WEAPON)
+		return ItemCategory::Weapons;
+	if (IsAnyOf(data.iLoc, ILOC_RING, ILOC_AMULET))
+		return ItemCategory::Jewelry;
+	if (data.iClass == ICLASS_ARMOR)
+		return ItemCategory::Armor;
+	return ItemCategory::Consumables;
+}
+
+void BuildEntries()
+{
+	if (EntriesBuilt && EntriesHellfire == gbIsHellfire)
+		return;
+	AllEntries.clear();
+	for (size_t i = 0; i < AllItemsList.size(); i++) {
+		const ItemData &data = AllItemsList[i];
+		if (IsAnyOf(data.iClass, ICLASS_NONE, ICLASS_GOLD) || data.iName.empty())
+			continue;
+		if (!IsItemAvailable(static_cast<int>(i)))
+			continue;
+		ItemEntry entry;
+		entry.name = std::string(_(data.iName));
+		entry.search = AsciiStrToLower(std::string_view(entry.name)) + " " + AsciiStrToLower(std::string_view(data.iName));
+		entry.category = CategoryOf(data);
+		entry.unique = false;
+		entry.index = static_cast<int>(i);
+		AllEntries.push_back(std::move(entry));
+	}
+	for (size_t u = 0; u < UniqueItems.size() && u < 128; u++) {
+		const UniqueItem &unique = UniqueItems[u];
+		if (unique.UIName.empty())
+			continue;
+		bool baseAvailable = false;
+		for (size_t j = 0; j < AllItemsList.size(); j++) {
+			if (AllItemsList[j].iItemId == unique.UIItemId && IsItemAvailable(static_cast<int>(j))) {
+				baseAvailable = true;
+				break;
+			}
+		}
+		if (!baseAvailable)
+			continue;
+		ItemEntry entry;
+		entry.name = std::string(_(unique.UIName));
+		entry.search = AsciiStrToLower(std::string_view(entry.name)) + " " + AsciiStrToLower(std::string_view(unique.UIName));
+		entry.category = ItemCategory::Uniques;
+		entry.unique = true;
+		entry.index = static_cast<int>(u);
+		AllEntries.push_back(std::move(entry));
+	}
+	EntriesBuilt = true;
+	EntriesHellfire = gbIsHellfire;
+}
+
+void ApplyFilter()
+{
+	Filtered.clear();
+	const std::string needle = AsciiStrToLower(std::string_view(SearchText));
+	for (size_t i = 0; i < AllEntries.size(); i++) {
+		const ItemEntry &entry = AllEntries[i];
+		if (CurrentCategory != ItemCategory::All && entry.category != CurrentCategory)
+			continue;
+		if (!needle.empty() && entry.search.find(needle) == std::string::npos)
+			continue;
+		Filtered.push_back(static_cast<int>(i));
+	}
+	Scroll = std::clamp(Scroll, 0, std::max(0, static_cast<int>(Filtered.size()) - 1));
+}
+
+void GiveItemToPlayer(Item &item)
+{
+	Player &player = *MyPlayer;
+	item._iIdentified = true;
+	item.updateRequiredStatsCacheForPlayer(player);
+	if (AutoPlaceItemInInventory(player, item, true)) {
+		CalcPlrInv(player, true);
+		SetStatus(StrCat("Adicionado ao invent\xc3\xa1rio: ", item._iIName));
+		return;
+	}
+	if (ActiveItemCount >= MAXITEMS) {
+		SetStatus("Sem espa\xc3\xa7o para gerar o item.");
+		return;
+	}
+	const int ii = AllocateItem();
+	Items[ii] = item;
+	GetSuperItemSpace(player.position.tile, static_cast<int8_t>(ii));
+	NetSendCmdPItem(false, CMD_SPAWNITEM, Items[ii].position, Items[ii]);
+	SetStatus(StrCat("Invent\xc3\xa1rio cheio, item no ch\xc3\xa3o: ", item._iIName));
+}
+
+void SpawnBaseItem(int index, bool magic)
+{
+	const auto idx = static_cast<_item_indexes>(index);
+	Item item {};
+	const ItemData &data = AllItemsList[index];
+	const bool canBeMagic = IsAnyOf(data.iClass, ICLASS_WEAPON, ICLASS_ARMOR) || IsAnyOf(data.iLoc, ILOC_RING, ILOC_AMULET);
+	if (magic && canBeMagic) {
+		std::uniform_int_distribution<int32_t> dist(0, INT32_MAX);
+		for (int attempt = 0; attempt < 64; attempt++) {
+			item = {};
+			SetRndSeed(dist(PanelRng));
+			SetupAllItems(*MyPlayer, item, idx, AdvanceRndSeed(), 60, 1, true, false, 0, true);
+			if (item._iMagical != ITEM_QUALITY_NORMAL)
+				break;
+		}
+	} else {
+		InitializeItem(item, idx);
+		GenerateNewSeed(item);
+		SetupItem(item);
+	}
+	GiveItemToPlayer(item);
+}
+
+void SpawnUniqueItem(int uniqueIndex)
+{
+	const UniqueItem &unique = UniqueItems[uniqueIndex];
+	_item_indexes baseIndex = IDI_GOLD;
+	for (size_t j = 0; j < AllItemsList.size(); j++) {
+		if (AllItemsList[j].iItemId == unique.UIItemId && IsItemAvailable(static_cast<int>(j))) {
+			baseIndex = static_cast<_item_indexes>(j);
+			break;
+		}
+	}
+	if (baseIndex == IDI_GOLD) {
+		SetStatus("Item base indispon\xc3\xadvel nesta vers\xc3\xa3o.");
+		return;
+	}
+	const ItemData &baseData = AllItemsList[static_cast<size_t>(baseIndex)];
+	std::uniform_int_distribution<int32_t> dist(0, INT32_MAX);
+	Item item {};
+	bool found = false;
+	const uint32_t begin = SDL_GetTicks();
+	for (int i = 0; i < 200000 && SDL_GetTicks() - begin < 2000; i++) {
+		item = {};
+		item._iMiscId = baseData.iMiscId;
+		SetRndSeed(dist(PanelRng));
+		for (bool &flag : UniqueItemFlags)
+			flag = true;
+		UniqueItemFlags[uniqueIndex] = false;
+		SetupAllItems(*MyPlayer, item, baseIndex, item._iMiscId == IMISC_UNIQUE ? uniqueIndex : AdvanceRndSeed(), unique.UIMinLvl, 1, false, false);
+		TryRandomUniqueItem(item, baseIndex, unique.UIMinLvl, 1, false, false);
+		SetupItem(item);
+		for (bool &flag : UniqueItemFlags)
+			flag = false;
+		if (item._iMagical == ITEM_QUALITY_UNIQUE && item._iUid == uniqueIndex) {
+			found = true;
+			break;
+		}
+	}
+	if (!found) {
+		SetStatus("N\xc3\xa3o foi poss\xc3\xadvel gerar este \xc3\xbanico.");
+		return;
+	}
+	GiveItemToPlayer(item);
+}
+
+void AddGold(int amount)
+{
+	Player &player = *MyPlayer;
+	const int before = player._pGold;
+	for (int8_t &itemIndex : player.InvGrid) {
+		if (itemIndex < 0)
+			continue;
+		Item &item = player.InvList[itemIndex != 0 ? itemIndex - 1 : player._pNumInv];
+		if (itemIndex != 0) {
+			if ((!item.isGold() && !item.isEmpty()) || (item.isGold() && item._ivalue == GOLD_MAX_LIMIT))
+				continue;
+		} else {
+			if (item.isEmpty()) {
+				MakeGoldStack(item, 0);
+				player._pNumInv++;
+				itemIndex = player._pNumInv;
+			}
+		}
+		const int room = GOLD_MAX_LIMIT - item._ivalue;
+		if (room >= amount) {
+			item._ivalue += amount;
+			player._pGold += amount;
+			amount = 0;
+			break;
+		}
+		item._ivalue += room;
+		amount -= room;
+		player._pGold += room;
+	}
+	for (int8_t &itemIndex : player.InvGrid) {
+		// Refresh gold graphics of every stack.
+		if (itemIndex > 0) {
+			Item &item = player.InvList[itemIndex - 1];
+			if (item.isGold())
+				SetPlrHandGoldCurs(item);
+		}
+	}
+	CalcPlrInv(player, true);
+	SetStatus(StrCat("Ouro adicionado: ", player._pGold - before));
+}
+
+void LevelUp(int levels)
+{
+	Player &player = *MyPlayer;
+	int gained = 0;
+	for (int i = 0; i < levels && !player.isMaxCharacterLevel(); i++) {
+		player._pExperience = player.getNextExperienceThreshold();
+		NextPlrLevel(player);
+		gained++;
+	}
+	RedrawEverything();
+	SetStatus(gained > 0 ? StrCat("N\xc3\xadvel atual: ", player.getCharacterLevel()) : std::string("N\xc3\xadvel m\xc3\xa1ximo j\xc3\xa1 atingido."));
+}
+
+void MaxStats()
+{
+	Player &player = *MyPlayer;
+	ModifyPlrStr(player, player.GetMaximumAttributeValue(CharacterAttribute::Strength) - player._pBaseStr);
+	ModifyPlrMag(player, player.GetMaximumAttributeValue(CharacterAttribute::Magic) - player._pBaseMag);
+	ModifyPlrDex(player, player.GetMaximumAttributeValue(CharacterAttribute::Dexterity) - player._pBaseDex);
+	ModifyPlrVit(player, player.GetMaximumAttributeValue(CharacterAttribute::Vitality) - player._pBaseVit);
+	player.RestoreFullLife();
+	player.RestoreFullMana();
+	RedrawEverything();
+	SetStatus("Atributos no m\xc3\xa1ximo da classe.");
+}
+
+void LearnAllSpells()
+{
+	Player &player = *MyPlayer;
+	for (auto i = static_cast<uint8_t>(SpellID::Firebolt); i < SpellsData.size(); i++) {
+		const auto spell = static_cast<SpellID>(i);
+		if (GetSpellBookLevel(spell) == -1)
+			continue;
+		player._pMemSpells |= GetSpellBitmask(spell);
+		player._pSplLvl[i] = MaxSpellLevel;
+	}
+	RedrawEverything();
+	SetStatus(StrCat("Todas as magias no n\xc3\xadvel ", static_cast<int>(MaxSpellLevel), "."));
+}
+
+void RevealMap()
+{
+	for (int x = 0; x < DMAXX; x++)
+		for (int y = 0; y < DMAXY; y++)
+			UpdateAutomapExplorer({ x, y }, MAP_EXP_SHRINE);
+	SetStatus("Mapa do n\xc3\xadvel revelado.");
+}
+
+void IdentifyAll()
+{
+	Player &player = *MyPlayer;
+	int count = 0;
+	for (Item &item : player.InvList) {
+		if (!item.isEmpty() && !item._iIdentified) {
+			item._iIdentified = true;
+			count++;
+		}
+	}
+	for (Item &item : player.InvBody) {
+		if (!item.isEmpty() && !item._iIdentified) {
+			item._iIdentified = true;
+			count++;
+		}
+	}
+	CalcPlrInv(player, true);
+	SetStatus(StrCat("Itens identificados: ", count));
+}
+
+int MaxDungeonLevel()
+{
+	return gbIsHellfire ? 24 : 16;
+}
+
+std::string DungeonLevelName(int level)
+{
+	if (level == 0)
+		return "Tristram";
+	if (level <= 4)
+		return StrCat("Catedral ", level);
+	if (level <= 8)
+		return StrCat("Catacumbas ", level - 4);
+	if (level <= 12)
+		return StrCat("Cavernas ", level - 8);
+	if (level <= 16)
+		return StrCat("Inferno ", level - 12);
+	if (level <= 20)
+		return StrCat("Colmeia ", level - 16);
+	return StrCat("Cripta ", level - 20);
+}
+
+void WarpToDungeon(int level)
+{
+	Player &player = *MyPlayer;
+	if (level > MaxDungeonLevel())
+		return;
+	if (!setlevel && player.isOnLevel(level)) {
+		SetStatus("Voc\xc3\xaa j\xc3\xa1 est\xc3\xa1 neste n\xc3\xadvel.");
+		return;
+	}
+	CloseCheatPanel();
+	StartNewLvl(player, (level != 21) ? interface_mode::WM_DIABNEXTLVL : interface_mode::WM_DIABTOWNWARP, level);
+}
+
+void WarpToQuest(int questIndex)
+{
+	const Quest &quest = Quests[questIndex];
+	if (quest._qslvl == SL_NONE)
+		return;
+	if (setlevel && setlvlnum == quest._qslvl) {
+		SetStatus("Voc\xc3\xaa j\xc3\xa1 est\xc3\xa1 neste n\xc3\xadvel.");
+		return;
+	}
+	CloseCheatPanel();
+	setlvltype = quest._qlvltype;
+	StartNewLvl(*MyPlayer, WM_DIABSETLVL, quest._qslvl);
+}
+
+// ---------------------------------------------------------------------------
+// Drawing helpers
+// ---------------------------------------------------------------------------
+
+void DrawFrame(const Surface &out, Rectangle rect, uint8_t border)
+{
+	DrawHorizontalLine(out, rect.position, rect.size.width, border);
+	DrawHorizontalLine(out, { rect.position.x, rect.position.y + rect.size.height - 1 }, rect.size.width, border);
+	DrawVerticalLine(out, rect.position, rect.size.height, border);
+	DrawVerticalLine(out, { rect.position.x + rect.size.width - 1, rect.position.y }, rect.size.height, border);
+}
+
+void DrawButton(const Surface &out, Rectangle rect, std::string_view label, int id, bool active = false, bool enabled = true)
+{
+	const bool hover = rect.contains(MousePosition);
+	FillRect(out, rect.position.x, rect.position.y, rect.size.width, rect.size.height, active ? PAL16_RED + 10 : (hover ? PAL16_GRAY + 12 : PAL16_GRAY + 14));
+	DrawFrame(out, rect, active ? PAL16_YELLOW + 2 : PAL16_ORANGE + 6);
+	UiFlags color = !enabled ? UiFlags::ColorUiSilverDark : (active ? UiFlags::ColorWhitegold : (hover ? UiFlags::ColorYellow : UiFlags::ColorGold));
+	DrawString(out, label, rect, TextRenderOptions { .flags = Font | color | UiFlags::AlignCenter | UiFlags::VerticalCenter });
+	if (enabled)
+		Buttons.push_back({ rect, id });
+}
+
+void DrawCheckbox(const Surface &out, Rectangle rect, std::string_view label, bool checked, int id)
+{
+	const std::string text = StrCat(checked ? "[X] " : "[  ] ", label);
+	DrawButton(out, rect, text, id, checked);
+}
+
+void DrawItemsTab(const Surface &out, Rectangle body)
+{
+	BuildEntries();
+	if (Filtered.empty() && (SearchText.empty() && CurrentCategory == ItemCategory::All))
+		ApplyFilter();
+
+	// Category row
+	int x = body.position.x;
+	int y = body.position.y;
+	const int catCount = static_cast<int>(ItemCategory::Count);
+	const int catWidth = (body.size.width - (catCount - 1) * 4) / catCount;
+	for (int c = 0; c < catCount; c++) {
+		DrawButton(out, { { x, y }, { catWidth, 18 } }, CategoryLabels[c], IdCategoryBase + c, static_cast<int>(CurrentCategory) == c);
+		x += catWidth + 4;
+	}
+	y += 24;
+
+	// Search box
+	const Rectangle searchRect { { body.position.x, y }, { body.size.width - 70, 18 } };
+	FillRect(out, searchRect.position.x, searchRect.position.y, searchRect.size.width, searchRect.size.height, PAL16_GRAY + 15);
+	DrawFrame(out, searchRect, PAL16_GRAY + 6);
+	const bool blink = (SDL_GetTicks() / 500) % 2 == 0;
+	const std::string searchLabel = SearchText.empty() ? std::string("Digite para buscar...") : StrCat(SearchText, blink ? "_" : "");
+	DrawString(out, searchLabel, { { searchRect.position.x + 6, searchRect.position.y }, { searchRect.size.width - 12, searchRect.size.height } },
+	    TextRenderOptions { .flags = Font | (SearchText.empty() ? UiFlags::ColorUiSilverDark : UiFlags::ColorWhite) | UiFlags::VerticalCenter });
+	DrawButton(out, { { body.position.x + body.size.width - 64, y }, { 64, 18 } }, "Limpar", IdClearSearch);
+	y += 24;
+
+	// List
+	const int listBottom = body.position.y + body.size.height - 22;
+	const int listHeight = listBottom - y;
+	ItemRowsVisible = std::max(1, listHeight / LineHeight);
+	const int maxScroll = std::max(0, static_cast<int>(Filtered.size()) - ItemRowsVisible);
+	Scroll = std::clamp(Scroll, 0, maxScroll);
+	const int listWidth = body.size.width - 26;
+
+	for (int row = 0; row < ItemRowsVisible; row++) {
+		const int fi = Scroll + row;
+		if (fi >= static_cast<int>(Filtered.size()))
+			break;
+		const ItemEntry &entry = AllEntries[Filtered[fi]];
+		const Rectangle rowRect { { body.position.x, y + row * LineHeight }, { listWidth, LineHeight - 1 } };
+		const bool hover = rowRect.contains(MousePosition);
+		if (hover)
+			FillRect(out, rowRect.position.x, rowRect.position.y, rowRect.size.width, rowRect.size.height, PAL16_RED + 12);
+		else if (row % 2 == 0)
+			DrawHalfTransparentRectTo(out, rowRect.position.x, rowRect.position.y, rowRect.size.width, rowRect.size.height);
+		UiFlags color = entry.unique ? UiFlags::ColorWhitegold : (entry.category == ItemCategory::Quest ? UiFlags::ColorOrange : UiFlags::ColorWhite);
+		DrawString(out, entry.name, { { rowRect.position.x + 6, rowRect.position.y }, { rowRect.size.width - 12, rowRect.size.height } },
+		    TextRenderOptions { .flags = Font | color | UiFlags::VerticalCenter });
+		std::string_view tag = CategoryLabels[static_cast<int>(entry.category)];
+		DrawString(out, tag, { { rowRect.position.x + 6, rowRect.position.y }, { rowRect.size.width - 12, rowRect.size.height } },
+		    TextRenderOptions { .flags = Font | UiFlags::ColorUiSilverDark | UiFlags::AlignRight | UiFlags::VerticalCenter });
+		Buttons.push_back({ rowRect, IdItemBase + row });
+	}
+
+	// Scrollbar
+	const int sbX = body.position.x + body.size.width - 20;
+	DrawButton(out, { { sbX, y }, { 20, 20 } }, "^", IdScrollUp);
+	DrawButton(out, { { sbX, listBottom - 20 }, { 20, 20 } }, "v", IdScrollDown);
+	const int trackTop = y + 22;
+	const int trackHeight = std::max(1, listBottom - 22 - trackTop);
+	FillRect(out, sbX + 8, trackTop, 4, trackHeight, PAL16_GRAY + 13);
+	if (maxScroll > 0) {
+		const int thumbH = std::max(10, trackHeight * ItemRowsVisible / static_cast<int>(Filtered.size()));
+		const int thumbY = trackTop + (trackHeight - thumbH) * Scroll / maxScroll;
+		FillRect(out, sbX + 6, thumbY, 8, thumbH, PAL16_ORANGE + 4);
+	}
+
+	DrawString(out, StrCat(Filtered.size(), " itens  |  Clique: item normal  |  Bot\xc3\xa3o direito / toque longo: m\xc3\xa1gico"),
+	    { { body.position.x, listBottom + 4 }, { body.size.width, 16 } },
+	    TextRenderOptions { .flags = Font | UiFlags::ColorUiSilver });
+}
+
+void DrawPlayerTab(const Surface &out, Rectangle body)
+{
+	const Player &player = *MyPlayer;
+	const int colW = (body.size.width - 10) / 2;
+	const int left = body.position.x;
+	const int right = body.position.x + colW + 10;
+	int y = body.position.y;
+	const int h = 22;
+	const int gap = 6;
+
+	DrawCheckbox(out, { { left, y }, { colW, h } }, "Vida infinita (invulner\xc3\xa1vel)", InfiniteLife, IdInfLife);
+	DrawCheckbox(out, { { right, y }, { colW, h } }, "Mana infinita", InfiniteMana, IdInfMana);
+	y += h + gap;
+	DrawCheckbox(out, { { left, y }, { colW, h } }, "Pausar o jogo com o painel aberto", PauseWhileOpen, IdPause);
+	DrawButton(out, { { right, y }, { colW, h } }, "Restaurar vida e mana", IdHeal);
+	y += h + gap * 3;
+
+	DrawButton(out, { { left, y }, { colW, h } }, "+ 50.000 de ouro", IdGold);
+	DrawButton(out, { { right, y }, { colW, h } }, "Subir 1 n\xc3\xadvel", IdLevelUp);
+	y += h + gap;
+	DrawButton(out, { { left, y }, { colW, h } }, "Atributos no m\xc3\xa1ximo", IdMaxStats);
+	DrawButton(out, { { right, y }, { colW, h } }, "Ir ao n\xc3\xadvel m\xc3\xa1ximo", IdLevelMax);
+	y += h + gap;
+	DrawButton(out, { { left, y }, { colW, h } }, "Todas as magias (n\xc3\xadvel 15)", IdSpells);
+	DrawButton(out, { { right, y }, { colW, h } }, "Revelar mapa do n\xc3\xadvel", IdRevealMap);
+	y += h + gap;
+	DrawButton(out, { { left, y }, { colW, h } }, "Identificar todos os itens", IdIdentifyAll);
+	y += h + gap * 3;
+
+	const std::string summary = StrCat("N\xc3\xadvel ", player.getCharacterLevel(),
+	    "   Vida ", player._pHitPoints.whole(), "/", player._pMaxHP.whole(),
+	    "   Mana ", player._pMana.whole(), "/", player._pMaxMana.whole(),
+	    "   Ouro ", player._pGold);
+	DrawString(out, summary, { { left, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold });
+	y += 20;
+	const std::string attrs = StrCat("For ", player._pStrength, "   Mag ", player._pMagic, "   Des ", player._pDexterity, "   Vit ", player._pVitality);
+	DrawString(out, attrs, { { left, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorUiSilver });
+}
+
+void DrawWarpTab(const Surface &out, Rectangle body)
+{
+	int y = body.position.y;
+	DrawString(out, "Masmorra", { { body.position.x, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold });
+	y += 18;
+	const int cols = 5;
+	const int bw = (body.size.width - (cols - 1) * 4) / cols;
+	const int bh = 18;
+	const int levels = MaxDungeonLevel();
+	for (int level = 0; level <= levels; level++) {
+		const int col = level % cols;
+		const int row = level / cols;
+		const Player &player = *MyPlayer;
+		const bool here = !setlevel && player.isOnLevel(level);
+		DrawButton(out, { { body.position.x + col * (bw + 4), y + row * (bh + 4) }, { bw, bh } }, DungeonLevelName(level), IdWarpDungeonBase + level, here);
+	}
+	y += ((levels / cols) + 1) * (bh + 4) + 8;
+
+	DrawString(out, "N\xc3\xadveis de miss\xc3\xa3o", { { body.position.x, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold });
+	y += 18;
+	const int qcols = 3;
+	const int qbw = (body.size.width - (qcols - 1) * 4) / qcols;
+	int n = 0;
+	for (int q = 0; q < MAXQUESTS; q++) {
+		const Quest &quest = Quests[q];
+		if (quest._qslvl == SL_NONE)
+			continue;
+		const bool here = setlevel && setlvlnum == quest._qslvl;
+		const int col = n % qcols;
+		const int row = n / qcols;
+		DrawButton(out, { { body.position.x + col * (qbw + 4), y + row * (bh + 4) }, { qbw, bh } }, _(QuestLevelNames[quest._qslvl]), IdWarpQuestBase + q, here);
+		n++;
+	}
+}
+
+void HandleButton(int id, bool alternate)
+{
+	if (id == IdClose) {
+		CloseCheatPanel();
+		return;
+	}
+	if (id >= IdTabBase && id < IdTabBase + 3) {
+		CurrentTab = static_cast<Tab>(id - IdTabBase);
+		return;
+	}
+	if (id >= IdCategoryBase && id < IdCategoryBase + static_cast<int>(ItemCategory::Count)) {
+		CurrentCategory = static_cast<ItemCategory>(id - IdCategoryBase);
+		Scroll = 0;
+		ApplyFilter();
+		return;
+	}
+	if (id >= IdItemBase) {
+		const int fi = Scroll + (id - IdItemBase);
+		if (fi < 0 || fi >= static_cast<int>(Filtered.size()))
+			return;
+		const ItemEntry &entry = AllEntries[Filtered[fi]];
+		if (entry.unique)
+			SpawnUniqueItem(entry.index);
+		else
+			SpawnBaseItem(entry.index, alternate);
+		return;
+	}
+	if (id >= IdWarpQuestBase && id < IdWarpQuestBase + MAXQUESTS) {
+		WarpToQuest(id - IdWarpQuestBase);
+		return;
+	}
+	if (id >= IdWarpDungeonBase && id <= IdWarpDungeonBase + 24) {
+		WarpToDungeon(id - IdWarpDungeonBase);
+		return;
+	}
+	switch (id) {
+	case IdScrollUp:
+		Scroll = std::max(0, Scroll - std::max(1, ItemRowsVisible - 1));
+		break;
+	case IdScrollDown:
+		Scroll += std::max(1, ItemRowsVisible - 1);
+		break;
+	case IdClearSearch:
+		SearchText.clear();
+		Scroll = 0;
+		ApplyFilter();
+		break;
+	case IdInfLife:
+		InfiniteLife = !InfiniteLife;
+		SetStatus(InfiniteLife ? "Vida infinita ativada." : "Vida infinita desativada.");
+		break;
+	case IdInfMana:
+		InfiniteMana = !InfiniteMana;
+		SetStatus(InfiniteMana ? "Mana infinita ativada." : "Mana infinita desativada.");
+		break;
+	case IdPause:
+		PauseWhileOpen = !PauseWhileOpen;
+		break;
+	case IdHeal:
+		MyPlayer->RestoreFullLife();
+		MyPlayer->RestoreFullMana();
+		RedrawComponent(PanelDrawComponent::Health);
+		RedrawComponent(PanelDrawComponent::Mana);
+		SetStatus("Vida e mana restauradas.");
+		break;
+	case IdGold:
+		AddGold(50000);
+		break;
+	case IdLevelUp:
+		LevelUp(1);
+		break;
+	case IdLevelMax:
+		LevelUp(100);
+		break;
+	case IdMaxStats:
+		MaxStats();
+		break;
+	case IdSpells:
+		LearnAllSpells();
+		break;
+	case IdRevealMap:
+		RevealMap();
+		break;
+	case IdIdentifyAll:
+		IdentifyAll();
+		break;
+	default:
+		break;
+	}
+}
+
+bool HandleClick(Point position, bool alternate)
+{
+	if (!PanelOpen) {
+		if (CheatsAllowed() && ToggleButtonRect().contains(position)) {
+			ToggleCheatPanel();
+			return true;
+		}
+		return false;
+	}
+	if (ToggleButtonRect().contains(position)) {
+		CloseCheatPanel();
+		return true;
+	}
+	// Buttons are recorded while drawing; iterate newest first.
+	for (auto it = Buttons.rbegin(); it != Buttons.rend(); ++it) {
+		if (it->rect.contains(position)) {
+			HandleButton(it->id, alternate);
+			RedrawEverything();
+			return true;
+		}
+	}
+	return true; // swallow clicks while the panel is open
+}
+
+char KeyToChar(SDL_Keycode key)
+{
+	const auto code = static_cast<int32_t>(key);
+	if (code >= 'a' && code <= 'z')
+		return static_cast<char>(code);
+	if (code >= '0' && code <= '9')
+		return static_cast<char>(code);
+	if (code == ' ' || code == '-' || code == '\'')
+		return static_cast<char>(code);
+	return 0;
+}
+
+// Long-press detection for touch screens (alternate action).
+uint32_t FingerDownTicks = 0;
+Point FingerDownPos {};
+bool FingerActive = false;
+
+Point FingerToScreen(float x, float y)
+{
+	return { static_cast<int>(std::lround(x * gnScreenWidth)), static_cast<int>(std::lround(y * gnScreenHeight)) };
+}
+
+} // namespace
+
+bool CheatPanelIsOpen()
+{
+	return PanelOpen;
+}
+
+void ToggleCheatPanel()
+{
+	if (PanelOpen) {
+		CloseCheatPanel();
+		return;
+	}
+	if (!CheatsAllowed())
+		return;
+	PanelOpen = true;
+	BuildEntries();
+	ApplyFilter();
+	RedrawEverything();
+}
+
+void CloseCheatPanel()
+{
+	PanelOpen = false;
+	Buttons.clear();
+	RedrawEverything();
+}
+
+bool CheatInfiniteLife()
+{
+	return InfiniteLife && !gbIsMultiplayer;
+}
+
+bool CheatInfiniteMana()
+{
+	return InfiniteMana && !gbIsMultiplayer;
+}
+
+bool CheatPanelPausesGame()
+{
+	return PanelOpen && PauseWhileOpen && !gbIsMultiplayer;
+}
+
+void CheatsGameTick()
+{
+	if (MyPlayer == nullptr || gbIsMultiplayer)
+		return;
+	Player &player = *MyPlayer;
+	if (InfiniteLife && !player.hasNoLife() && player._pHitPoints < player._pMaxHP) {
+		player.RestoreFullLife();
+		RedrawComponent(PanelDrawComponent::Health);
+	}
+	if (InfiniteMana && player._pMana < player._pMaxMana) {
+		player.RestoreFullMana();
+		RedrawComponent(PanelDrawComponent::Mana);
+	}
+}
+
+bool CheatPanelHandleEvent(const SDL_Event &event)
+{
+	if (!CheatsAllowed()) {
+		if (PanelOpen)
+			CloseCheatPanel();
+		return false;
+	}
+
+	switch (event.type) {
+	case SDL_EVENT_KEY_DOWN: {
+		const SDL_Keycode key = SDLC_EventKey(event);
+		if (key == SDLK_INSERT || key == SDLK_F10) {
+			ToggleCheatPanel();
+			return true;
+		}
+		if (!PanelOpen)
+			return false;
+		if (key == SDLK_ESCAPE) {
+			CloseCheatPanel();
+			return true;
+		}
+		if (key == SDLK_TAB) {
+			CurrentTab = static_cast<Tab>((static_cast<int>(CurrentTab) + 1) % 3);
+			RedrawEverything();
+			return true;
+		}
+		if (CurrentTab == Tab::Items) {
+			if (key == SDLK_BACKSPACE) {
+				if (!SearchText.empty())
+					SearchText.pop_back();
+				Scroll = 0;
+				ApplyFilter();
+			} else if (key == SDLK_UP) {
+				Scroll = std::max(0, Scroll - 1);
+			} else if (key == SDLK_DOWN) {
+				Scroll++;
+			} else if (key == SDLK_PAGEUP) {
+				Scroll = std::max(0, Scroll - ItemRowsVisible);
+			} else if (key == SDLK_PAGEDOWN) {
+				Scroll += ItemRowsVisible;
+			} else if (const char c = KeyToChar(key); c != 0 && SearchText.size() < 32) {
+				SearchText.push_back(c);
+				Scroll = 0;
+				ApplyFilter();
+			}
+		}
+		RedrawEverything();
+		return true;
+	}
+	case SDL_EVENT_KEY_UP:
+		return PanelOpen;
+	case SDL_EVENT_MOUSE_BUTTON_DOWN: {
+		const Point position { SDLC_EventButtonIntX(event), SDLC_EventButtonIntY(event) };
+		MousePosition = position;
+		return HandleClick(position, event.button.button == SDL_BUTTON_RIGHT);
+	}
+	case SDL_EVENT_MOUSE_BUTTON_UP:
+		return PanelOpen;
+	case SDL_EVENT_MOUSE_MOTION:
+		if (PanelOpen) {
+			MousePosition = { SDLC_EventMotionIntX(event), SDLC_EventMotionIntY(event) };
+			RedrawEverything();
+			return true;
+		}
+		return false;
+#if SDL_VERSION_ATLEAST(2, 0, 0)
+	case SDL_EVENT_MOUSE_WHEEL:
+		if (PanelOpen) {
+			if (CurrentTab == Tab::Items) {
+				if (SDLC_EventWheelIntY(event) > 0)
+					Scroll = std::max(0, Scroll - 3);
+				else if (SDLC_EventWheelIntY(event) < 0)
+					Scroll += 3;
+				RedrawEverything();
+			}
+			return true;
+		}
+		return false;
+	case SDL_EVENT_FINGER_DOWN: {
+		const Point position = FingerToScreen(event.tfinger.x, event.tfinger.y);
+		if (!PanelOpen && !ToggleButtonRect().contains(position))
+			return false;
+		FingerActive = true;
+		FingerDownTicks = SDL_GetTicks();
+		FingerDownPos = position;
+		MousePosition = position;
+		RedrawEverything();
+		return true;
+	}
+	case SDL_EVENT_FINGER_MOTION: {
+		if (!FingerActive)
+			return PanelOpen;
+		const Point position = FingerToScreen(event.tfinger.x, event.tfinger.y);
+		// Drag to scroll the item list.
+		if (PanelOpen && CurrentTab == Tab::Items) {
+			const int dy = position.y - FingerDownPos.y;
+			if (std::abs(dy) >= LineHeight) {
+				Scroll = std::max(0, Scroll - dy / LineHeight);
+				FingerDownPos = position;
+				FingerDownTicks = 0; // a drag is not a tap
+			}
+		}
+		MousePosition = position;
+		RedrawEverything();
+		return true;
+	}
+	case SDL_EVENT_FINGER_UP: {
+		if (!FingerActive)
+			return PanelOpen;
+		FingerActive = false;
+		const Point position = FingerToScreen(event.tfinger.x, event.tfinger.y);
+		if (FingerDownTicks != 0) {
+			const bool longPress = SDL_GetTicks() - FingerDownTicks > 450;
+			HandleClick(position, longPress);
+		}
+		return true;
+	}
+#endif
+	default:
+		break;
+	}
+	return false;
+}
+
+void DrawCheatPanel(const Surface &out)
+{
+	if (!CheatsAllowed()) {
+		if (PanelOpen)
+			CloseCheatPanel();
+		return;
+	}
+
+	Buttons.clear();
+
+	// Toggle button (always visible in single player).
+	const Rectangle toggle = ToggleButtonRect();
+	const bool toggleHover = toggle.contains(MousePosition);
+	FillRect(out, toggle.position.x, toggle.position.y, toggle.size.width, toggle.size.height, PanelOpen ? PAL16_RED + 8 : (toggleHover ? PAL16_RED + 11 : PAL16_RED + 13));
+	DrawFrame(out, toggle, PAL16_YELLOW + 4);
+	DrawString(out, "NEPHALEM", toggle, TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold | UiFlags::AlignCenter | UiFlags::VerticalCenter });
+
+	if (!PanelOpen)
+		return;
+
+	const Rectangle panel = PanelRect();
+	DrawHalfTransparentRectTo(out, panel.position.x, panel.position.y, panel.size.width, panel.size.height);
+	DrawHalfTransparentRectTo(out, panel.position.x, panel.position.y, panel.size.width, panel.size.height);
+	DrawHalfTransparentRectTo(out, panel.position.x, panel.position.y, panel.size.width, panel.size.height);
+	DrawFrame(out, panel, PAL16_ORANGE + 4);
+	DrawFrame(out, { { panel.position.x + 2, panel.position.y + 2 }, { panel.size.width - 4, panel.size.height - 4 } }, PAL16_RED + 6);
+
+	// Header
+	const Rectangle header { { panel.position.x + 4, panel.position.y + 4 }, { panel.size.width - 8, 22 } };
+	FillRect(out, header.position.x, header.position.y, header.size.width, header.size.height, PAL16_RED + 12);
+	DrawString(out, "NEPHALEM  \xe2\x80\x94  Painel de Trapa\xc3\xa7""as", header,
+	    TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold | UiFlags::AlignCenter | UiFlags::VerticalCenter });
+	DrawButton(out, { { header.position.x + header.size.width - 22, header.position.y + 2 }, { 18, 18 } }, "X", IdClose);
+
+	// Tabs
+	constexpr std::string_view TabLabels[] = { "Itens", "Jogador", "Warp" };
+	const int tabY = header.position.y + header.size.height + 6;
+	const int tabW = (panel.size.width - 16 - 8) / 3;
+	for (int t = 0; t < 3; t++) {
+		DrawButton(out, { { panel.position.x + 8 + t * (tabW + 4), tabY }, { tabW, 20 } }, TabLabels[t], IdTabBase + t, static_cast<int>(CurrentTab) == t);
+	}
+
+	const Rectangle body { { panel.position.x + 10, tabY + 28 }, { panel.size.width - 20, panel.size.height - (tabY + 28 - panel.position.y) - 26 } };
+	switch (CurrentTab) {
+	case Tab::Items:
+		DrawItemsTab(out, body);
+		break;
+	case Tab::Player:
+		DrawPlayerTab(out, body);
+		break;
+	case Tab::Warp:
+		DrawWarpTab(out, body);
+		break;
+	}
+
+	// Footer / status
+	const Rectangle footer { { panel.position.x + 10, panel.position.y + panel.size.height - 22 }, { panel.size.width - 20, 18 } };
+	if (!StatusText.empty() && SDL_GetTicks() - StatusTicks < 4000) {
+		DrawString(out, StatusText, footer, TextRenderOptions { .flags = Font | UiFlags::ColorYellow | UiFlags::VerticalCenter });
+	} else {
+		DrawString(out, "Insert/F10: abrir/fechar   Tab: trocar aba   Esc: fechar", footer,
+		    TextRenderOptions { .flags = Font | UiFlags::ColorUiSilverDark | UiFlags::VerticalCenter });
+	}
+}
+
+} // namespace nephalem
+} // namespace devilution

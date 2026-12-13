@@ -19,6 +19,7 @@
 #include "engine/render/primitive_render.hpp"
 #include "interfac.h"
 #include "movie.h"
+#include "nephalem/cheat_panel.hpp"
 #include "options.h"
 #include "panels/console.hpp"
 #include "utils/display.h"
@@ -65,6 +66,9 @@ bool FetchMessage_Real(SDL_Event *event, uint16_t *modState)
 #ifdef __vita__
 	HandleTouchEvent(&e, MousePosition);
 #elif !defined(USE_SDL1)
+	if (IsAnyOf(e.type, SDL_EVENT_FINGER_DOWN, SDL_EVENT_FINGER_UP, SDL_EVENT_FINGER_MOTION) && nephalem::CheatPanelHandleEvent(e)) {
+		return true;
+	}
 	HandleTouchEvent(e);
 #endif
 

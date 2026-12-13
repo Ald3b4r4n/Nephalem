@@ -4,6 +4,7 @@
  * Implementation of functionality for rendering the dungeons, monsters and calling other render routines.
  */
 #include "engine/render/scrollrt.h"
+#include "nephalem/cheat_panel.hpp"
 
 #include <cmath>
 #include <cstddef>
@@ -1855,6 +1856,9 @@ void DrawAndBlit()
 		return;
 	}
 
+	if (nephalem::CheatPanelIsOpen())
+		RedrawEverything();
+
 	int hgt = 0;
 	bool drawHealth = IsRedrawComponent(PanelDrawComponent::Health);
 	bool drawMana = IsRedrawComponent(PanelDrawComponent::Mana);
@@ -1921,6 +1925,7 @@ void DrawAndBlit()
 		DrawPartyMemberInfoPanel(out);
 
 	DrawGameSpeedIndicator(out);
+	nephalem::DrawCheatPanel(out);
 	DrawCursor(out);
 
 	DrawFPS(out);

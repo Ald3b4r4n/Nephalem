@@ -22,8 +22,12 @@ set(DEVILUTIONX_SYSTEM_BZIP2 OFF)
 
 # Package the assets with the APK.
 set(BUILD_ASSETS_MPQ OFF)
-set(DEVILUTIONX_ASSETS_OUTPUT_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/android-project/app/src/main/assets/assets")
-set(DEVILUTIONX_MODS_MPQ_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}/android-project/app/src/main/assets/mods")
+# Nephalem: the launcher's Gradle build passes a generated assets directory.
+if(NOT NEPHALEM_ANDROID_ASSETS_DIR)
+  set(NEPHALEM_ANDROID_ASSETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/launcher/android/build/generated/engine-assets")
+endif()
+set(DEVILUTIONX_ASSETS_OUTPUT_DIRECTORY "${NEPHALEM_ANDROID_ASSETS_DIR}/assets")
+set(DEVILUTIONX_MODS_MPQ_DIRECTORY "${NEPHALEM_ANDROID_ASSETS_DIR}/mods")
 
 # Disable sanitizers. They're not supported out-of-the-box.
 set(ASAN OFF)

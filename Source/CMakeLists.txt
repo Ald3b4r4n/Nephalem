@@ -149,6 +149,9 @@ set(libdevilutionx_SRCS
   qol/visual_store.cpp
   qol/xpbar.cpp
 
+  nephalem/cheat_panel.cpp
+  nephalem/upscale_filter.cpp
+
   quests/validation.cpp
 
   storm/storm_net.cpp

@@ -807,6 +807,20 @@ GraphicsOptions::GraphicsOptions()
               { ScalingQuality::AnisotropicFiltering, N_("Anisotropic") },
           })
     , integerScaling("Integer Scaling", OptionEntryFlags::CantChangeInGame | OptionEntryFlags::RecreateUI, N_("Integer Scaling"), N_("Scales the image using whole number pixel ratio."), false)
+    , upscaleFilter("Upscale Filter", OptionEntryFlags::None, N_("Upscale Filter"), N_("GPU filter applied when the game image is scaled to the screen (AMD FidelityFX Super Resolution 1.0, sharpening, pixel art or CRT)."),
+#ifdef __ANDROID__
+          UpscaleFilter::Sharpen,
+#else
+          UpscaleFilter::Fsr,
+#endif
+          {
+              { UpscaleFilter::Off, N_("Off") },
+              { UpscaleFilter::Fsr, "FSR 1.0" },
+              { UpscaleFilter::Sharpen, N_("Sharpen (RCAS)") },
+              { UpscaleFilter::SharpPixels, N_("Sharp Pixels") },
+              { UpscaleFilter::Crt, "CRT" },
+          })
+    , upscaleSharpness("Upscale Sharpness", OptionEntryFlags::None, N_("Upscale Sharpness"), N_("FSR/RCAS sharpening strength. Lower is sharper."), 2, { 0, 2, 4, 6, 8, 10, 15, 20 })
 #endif
     , frameRateControl("Frame Rate Control",
           OptionEntryFlags::RecreateUI
@@ -863,6 +877,8 @@ std::vector<OptionEntryBase *> GraphicsOptions::GetEntries()
 		&upscale,
 		&scaleQuality,
 		&integerScaling,
+		&upscaleFilter,
+		&upscaleSharpness,
 #endif
 		&frameRateControl,
 		&brightness,

@@ -1,90 +1,94 @@
 <p align="center">
-  <img width="560" height="144" alt="image" src="https://github.com/user-attachments/assets/7ac73801-ef7b-4cc1-8442-a191a2a0a1ce" />
+  <img src="launcher/art/nephalem.png" width="160" alt="Nephalem" />
 </p>
 
----
-
-[![Discord Channel](https://img.shields.io/discord/518540764754608128?color=%237289DA&logo=discord&logoColor=%23FFFFFF)](https://discord.gg/devilutionx-518540764754608128)
-[![Downloads](https://img.shields.io/github/downloads/diasurgical/devilutionX/total.svg)](https://github.com/diasurgical/devilutionX/releases/latest)
-[![Codecov](https://codecov.io/gh/diasurgical/devilutionX/branch/master/graph/badge.svg)](https://codecov.io/gh/diasurgical/devilutionX)
+<h1 align="center">Nephalem</h1>
 
 <p align="center">
-<img width="853" height="480" alt="image" src="https://github.com/user-attachments/assets/ee902926-6382-4ee5-b1c2-7947e8b434e9" />
+  Diablo e Hellfire no Windows e no Android, com launcher próprio, painel de trapaças,
+  upscale AMD FSR 1.0 e atualização automática.<br/>
+  Baseado no <a href="https://github.com/diasurgical/DevilutionX">DevilutionX</a>.
 </p>
 
-<sub>*(The health-bar and XP-bar are off by default but can be enabled in the [game settings](https://github.com/diasurgical/DevilutionX/wiki/Config-File). Widescreen can also be disabled if preferred.)*</sub>
+<p align="center">
+  <a href="https://github.com/Ald3b4r4n/Nephalem/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/Ald3b4r4n/Nephalem?color=b3261e"></a>
+  <a href="https://github.com/Ald3b4r4n/Nephalem/releases"><img alt="Downloads" src="https://img.shields.io/github/downloads/Ald3b4r4n/Nephalem/total?color=e0a030"></a>
+</p>
 
-# What is DevilutionX
+> **Os dados do jogo não estão incluídos.** É preciso o `DIABDAT.MPQ` da sua cópia original
+> de Diablo (GOG ou CD). Para o Hellfire, também `hellfire.mpq`, `hfmonk.mpq`, `hfmusic.mpq`
+> e `hfvoice.mpq`. O launcher importa os arquivos para você.
 
-DevilutionX is a port of Diablo and Hellfire that strives to make it simple to run the game while providing engine improvements, bug fixes, and some optional quality of life features.
+## Downloads
 
-Check out the [manual](https://github.com/diasurgical/devilutionX/wiki) for available features and how to take advantage of them.
+Na página de [releases](https://github.com/Ald3b4r4n/Nephalem/releases/latest):
 
-For a full list of changes, see our [changelog](docs/CHANGELOG.md).
+| Arquivo | Plataforma |
+| --- | --- |
+| `Nephalem-x.y.z-windows-setup.exe` | Windows 10/11, instalador (atualiza sozinho) |
+| `Nephalem-x.y.z-windows.msi` | Windows, pacote MSI |
+| `Nephalem-x.y.z-windows-portable.zip` | Windows, sem instalação |
+| `Nephalem-x.y.z-android.apk` | Android 8.0 ou superior (arm64, armv7, x86_64) |
+| `SHA256SUMS.txt` | Somas de verificação |
 
-# How to Install
+## Recursos
 
-Note: You'll need access to the data from the original game. If you don't have an original CD, you can [buy Diablo from GoG.com](https://www.gog.com/game/diablo) or Battle.net. Alternatively, you can use `spawn.mpq` from the [shareware](https://github.com/diasurgical/devilutionx-assets/releases/latest/download/spawn.mpq) [[2]](http://ftp.blizzard.com/pub/demos/diablosw.exe) version, in place of `DIABDAT.MPQ`, to play the shareware portion of the game.
+### Launcher (Kotlin + Compose, desktop e Android)
+- Interface responsiva: trilho lateral em telas largas, barra inferior no celular.
+- Importação dos MPQs, escolha entre Diablo e Hellfire e botão **Jogar**.
+- Tela **Gráficos**: filtro de upscale, resolução interna, nitidez, VSync, tela cheia,
+  escala inteira, contador de FPS e opção para pular as aberturas.
+- Tela **Sobre** com licenças e créditos.
+- **Atualização automática** pelo GitHub Releases, com verificação SHA-256 (e da assinatura
+  do APK no Android).
 
-Download the latest [DevilutionX release](https://github.com/diasurgical/devilutionX/releases/latest) and extract the contents to a location of your choosing or [build from source](#building-from-source).
+### Painel de trapaças (dentro do jogo, somente single player)
+Abra com **Insert** ou **F10**, ou toque/clique no botão **NEPHALEM** no canto superior direito.
+**Tab** troca de aba e **Esc** fecha.
+- **Itens**: todos os itens base e únicos do jogo, com busca e categorias. Clique para criar o
+  item normal; clique direito (ou toque longo) para criar uma versão mágica.
+- **Jogador**: vida e mana infinitas, curar, +50.000 de ouro, subir de nível, atributos e magias
+  no máximo, revelar o mapa, identificar tudo e pausar o jogo com o painel aberto.
+- **Warp**: vai para qualquer andar (Tristram, Catedral, Catacumbas, Cavernas, Inferno e, no
+  Hellfire, Colmeia e Cripta) e para os níveis de missão.
 
-- Copy `DIABDAT.MPQ` from the CD or Diablo installation (or [extract it from the GoG installer](https://github.com/diasurgical/devilutionX/wiki/Extracting-MPQs-from-the-GoG-installer)) to the DevilutionX folder.
-- To run the Diablo: Hellfire expansion, you will also need to copy `hellfire.mpq`, `hfmonk.mpq`, `hfmusic.mpq`, and `hfvoice.mpq`.
+### Gráficos
+Filtros na GPU (OpenGL / OpenGL ES 2) aplicados no momento da apresentação:
+- **AMD FSR 1.0** (EASU + RCAS): o jogo renderiza numa resolução menor e o FSR reconstrói a
+  imagem até a resolução da tela, com os modos Ultra Qualidade, Qualidade, Equilibrado e
+  Desempenho.
+- **Nitidez (RCAS)**, **Pixels nítidos** (pixel art sem serrilhado) e **CRT retrô**.
 
-For more detailed instructions: [Installation Instructions](./docs/installing.md).
+**Texturas HD:** não existe um pacote HD pronto e livre para download que funcione com o
+DevilutionX. Os projetos de arte HD existentes geram as texturas por IA a partir da cópia do
+próprio jogador e usam forks com carregador próprio. Por isso o Nephalem melhora a imagem com
+FSR e filtros.
 
-# Contributing
+## Compilar
 
-We are always looking for more people to help with [coding](docs/CONTRIBUTING.md), [documentation](https://github.com/diasurgical/devilutionX/wiki), [testing the latest builds](#test-builds), spreading the word, or simply just hanging out on our [Discord server](https://discord.gg/devilutionx-518540764754608128).
+Requisitos (Windows): [MSYS2](https://www.msys2.org/) UCRT64 com `gcc cmake ninja SDL2 SDL2_image
+libsodium zlib bzip2 libpng gettext pkgconf`, JDK 17 e Android SDK com NDK 30 e CMake 3.31.
+Não é preciso Android Studio nem emulador: o APK é gerado só pelo Gradle.
 
-# Mods
+```powershell
+# Uma vez: crie launcher\keystore.properties apontando para o seu keystore de release.
+.\launcher\scripts\build.ps1            # motor + APK + instaladores em dist\, e limpa os resíduos
+.\launcher\scripts\release.ps1          # publica dist\ como release no GitHub
+```
 
-We hope to provide a good starting point for mods. In addition to the full Devilution source code, we also provide modding tools. Check out the list of known [mods based on DevilutionX](https://github.com/diasurgical/DevilutionX/wiki/Community-Mods).
+Estrutura:
+- `Source/nephalem/`: painel de trapaças e filtros de upscale (C++).
+- `launcher/core`: configurações (`diablo.ini`), versões e cliente de releases.
+- `launcher/ui`: interface Compose compartilhada.
+- `launcher/desktop`: app Windows (Compose Desktop + jpackage).
+- `launcher/android`: app Android (Compose + motor nativo via CMake).
 
-# Test Builds
+## Licenças
 
-If you want to help test the latest development version (make sure to back up your files, as these may contain bugs), you can fetch the test build artifact from one of the build servers:
+O motor é o DevilutionX, distribuído sob a [Sustainable Use License](LICENSE.md): uso e
+distribuição livres para fins não comerciais. Outros componentes estão em
+[docs/nephalem/THIRD_PARTY.md](docs/nephalem/THIRD_PARTY.md). O README original do DevilutionX
+está em [docs/README-devilutionx.md](docs/README-devilutionx.md).
 
-*Note: You must be logged into GitHub to download the attachments!*
-
-[![Linux x86_64](https://github.com/diasurgical/devilutionX/actions/workflows/Linux_x86_64.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/Linux_x86_64.yml?query=branch%3Amaster)
-[![Linux AArch64](https://github.com/diasurgical/devilutionX/actions/workflows/Linux_aarch64.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/Linux_aarch64.yml?query=branch%3Amaster)
-[![Linux x86](https://github.com/diasurgical/devilutionX/actions/workflows/Linux_x86.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/Linux_x86.yml?query=branch%3Amaster)
-[![Linux x86_64 SDL1](https://github.com/diasurgical/devilutionX/actions/workflows/Linux_x86_64_SDL1.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/Linux_x86_64_SDL1.yml?query=branch%3Amaster)
-[![macOS x86_64](https://github.com/diasurgical/devilutionX/actions/workflows/macOS_x86_64.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/macOS_x86_64.yml?query=branch%3Amaster)
-[![Windows MinGW x64](https://github.com/diasurgical/devilutionX/actions/workflows/Windows_MinGW_x64.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/Windows_MinGW_x64.yml?query=branch%3Amaster)
-[![Windows MinGW x86](https://github.com/diasurgical/devilutionX/actions/workflows/Windows_MinGW_x86.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/Windows_MinGW_x86.yml?query=branch%3Amaster)
-[![Windows MSVC x64](https://github.com/diasurgical/devilutionX/actions/workflows/Windows_MSVC_x64.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/Windows_MSVC_x64.yml?query=branch%3Amaster)
-[![Android](https://github.com/diasurgical/devilutionX/actions/workflows/Android.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/Android.yml?query=branch%3Amaster)
-[![iOS](https://github.com/diasurgical/devilutionX/actions/workflows/iOS.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/iOS.yml?query=branch%3Amaster)
-[![PS4](https://github.com/diasurgical/devilutionX/actions/workflows/PS4.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/PS4.yml?query=branch%3Amaster)
-[![Original Xbox](https://github.com/diasurgical/devilutionX/actions/workflows/xbox_nxdk.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/xbox_nxdk.yml?query=branch%3Amaster)
-[![Xbox One/Series](https://github.com/diasurgical/devilutionX/actions/workflows/xbox_one.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/xbox_one.yml?query=branch%3Amaster)
-[![Nintendo Switch](https://github.com/diasurgical/devilutionX/actions/workflows/switch.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/switch.yml)
-[![Sony PlayStation Vita](https://github.com/diasurgical/devilutionX/actions/workflows/vita.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/vita.yml)
-[![Sony PlayStation Portable](https://github.com/diasurgical/devilutionX/actions/workflows/PSP.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/PSP.yml)
-[![Nintendo 3DS](https://github.com/diasurgical/devilutionX/actions/workflows/3ds.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/3ds.yml)
-[![Nintendo Wii](https://github.com/diasurgical/devilutionX/actions/workflows/Wii.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/Wii.yml)
-[![Amiga M68K](https://github.com/diasurgical/devilutionX/actions/workflows/amiga-m68k.yml/badge.svg)](https://github.com/diasurgical/devilutionX/actions/workflows/amiga-m68k.yml)
-
-# Building from Source
-
-Want to compile the program by yourself? Great! Simply follow the [build instructions](./docs/building.md).
-
-# Credits
-
-- The original Devilution project: [Devilution](https://github.com/diasurgical/devilution#credits)
-- [Everyone](https://github.com/diasurgical/devilutionX/graphs/contributors) who worked on Devilution/DevilutionX
-- [Nikolay Popov](https://www.instagram.com/nikolaypopovz/) for UI and graphics
-- [WiAParker](https://wiaparker.pl/projekty/diablo-hellfire/) for the Polish voice pack
-- And thanks to all who support the project, report bugs, and help spread the word ❤️
-
-# Legal
-
-DevilutionX is made publicly available and released under the Sustainable Use License (see [LICENSE](LICENSE.md)).
-
-The source code in this repository is for non-commercial use only. If you use the source code, you may not charge others for access to it or any derivative work thereof.
-
-Diablo® - Copyright © 1996 Blizzard Entertainment, Inc. All rights reserved. Diablo and Blizzard Entertainment are trademarks or registered trademarks of Blizzard Entertainment, Inc. in the U.S. and/or other countries.
-
-DevilutionX and any of its maintainers are in no way associated with or endorsed by Blizzard Entertainment®.
+Diablo e Hellfire são marcas da Blizzard Entertainment. Este projeto não é afiliado à Blizzard
+e não distribui nenhum dado do jogo.

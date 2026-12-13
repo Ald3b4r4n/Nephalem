@@ -38,6 +38,7 @@
 
 #ifndef USE_SDL1
 #include "controls/touch/renderers.h"
+#include "nephalem/upscale_filter.hpp"
 #endif
 
 #ifdef __3DS__
@@ -356,7 +357,9 @@ void RenderPresent()
 		}
 #else
 		if (SDL_UpdateTexture(texture.get(), nullptr, surface->pixels, surface->pitch) <= -1) ErrSdl();
-		if (SDL_RenderCopy(renderer, texture.get(), nullptr, nullptr) <= -1) ErrSdl();
+		if (!nephalem::PresentWithUpscaleFilter(renderer, texture.get())) {
+			if (SDL_RenderCopy(renderer, texture.get(), nullptr, nullptr) <= -1) ErrSdl();
+		}
 #endif
 #endif
 

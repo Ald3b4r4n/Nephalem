@@ -476,3 +476,21 @@ uwp-project/Assets/ui_art
 /compile_commands.json
 /tools/tmp
 *.bak
+
+# Nephalem
+# Dados do jogo (copyright Blizzard): nunca versionar nem publicar.
+*.mpq
+*.MPQ
+# Launcher (Gradle/Kotlin)
+/launcher/.gradle/
+/launcher/.kotlin/
+/launcher/**/build/
+/launcher/android/.cxx/
+/launcher/local.properties
+/launcher/keystore.properties
+/launcher/*.jks
+/launcher/*.keystore
+/launcher/desktop/game-resources/windows/
+/launcher/*.log
+/dist/
+hs_err_pid*.log

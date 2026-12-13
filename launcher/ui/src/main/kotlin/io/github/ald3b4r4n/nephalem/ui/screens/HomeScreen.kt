@@ -1,0 +1,196 @@
+package io.github.ald3b4r4n.nephalem.ui.screens
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FolderOpen
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Storage
+import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import io.github.ald3b4r4n.nephalem.core.GameEdition
+import io.github.ald3b4r4n.nephalem.ui.AppState
+import io.github.ald3b4r4n.nephalem.ui.ImportState
+import io.github.ald3b4r4n.nephalem.ui.Screen
+import io.github.ald3b4r4n.nephalem.ui.Updater
+import io.github.ald3b4r4n.nephalem.ui.components.FireButton
+import io.github.ald3b4r4n.nephalem.ui.components.NephalemCard
+import io.github.ald3b4r4n.nephalem.ui.components.ProgressBar
+import io.github.ald3b4r4n.nephalem.ui.components.StatusPill
+import io.github.ald3b4r4n.nephalem.ui.theme.Brand
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun HomeScreen(state: AppState, wide: Boolean, compactHeight: Boolean) {
+    val settings by state.settings.collectAsState()
+    val data by state.data.collectAsState()
+    val import by state.import.collectAsState()
+    val update by state.updater.state.collectAsState()
+    val icon = remember { state.platform.imageResource("nephalem.png") }
+
+    Box(Modifier.fillMaxSize()) {
+        Column(
+            Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = if (wide) 48.dp else 20.dp, vertical = if (compactHeight) 12.dp else 28.dp),
+            horizontalAlignment = if (wide) Alignment.Start else Alignment.CenterHorizontally,
+        ) {
+            // Aviso de atualização no topo
+            if (update is Updater.State.Available) {
+                val s = update as Updater.State.Available
+                NephalemCard(Modifier.widthIn(max = 520.dp).fillMaxWidth(), highlight = true) {
+                    Row(Modifier.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.SystemUpdate, null, tint = Brand.Gold)
+                        Spacer(Modifier.width(12.dp))
+                        Text("Nova versão ${s.release.version} disponível", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        TextButton(onClick = { state.go(Screen.ABOUT) }) { Text("Atualizar") }
+                    }
+                }
+                Spacer(Modifier.height(16.dp))
+            }
+
+            Spacer(Modifier.height(if (compactHeight) 0.dp else if (wide) 40.dp else 24.dp))
+
+            if (!wide && icon != null && !compactHeight) {
+                Image(
+                    icon,
+                    contentDescription = null,
+                    modifier = Modifier.size(112.dp).shadow(24.dp, RoundedCornerShape(24.dp), spotColor = Brand.Ember).clip(RoundedCornerShape(24.dp)),
+                )
+                Spacer(Modifier.height(16.dp))
+            }
+
+            Text(
+                "NEPHALEM",
+                style = TextStyle(
+                    brush = Brush.verticalGradient(listOf(Brand.GoldLight, Brand.Gold, Brand.GoldDark)),
+                    fontSize = if (wide) 76.sp else 48.sp,
+                    fontWeight = FontWeight.Black,
+                    fontFamily = MaterialTheme.typography.displayLarge.fontFamily,
+                    letterSpacing = if (wide) 10.sp else 6.sp,
+                    shadow = Shadow(Brand.Ember.copy(alpha = 0.8f), blurRadius = 28f),
+                ),
+                textAlign = if (wide) TextAlign.Start else TextAlign.Center,
+            )
+            Text(
+                "As trevas de Tristram, remasterizadas.",
+                style = MaterialTheme.typography.titleMedium,
+                color = Color(0xFFE9D8CF),
+                textAlign = if (wide) TextAlign.Start else TextAlign.Center,
+            )
+            Text(
+                "Baseado no DevilutionX · FSR 1.0 · Painel de trapaças",
+                style = MaterialTheme.typography.bodySmall,
+                color = Brand.Ash,
+            )
+
+            Spacer(Modifier.height(if (compactHeight) 16.dp else 32.dp))
+
+            FireButton(
+                text = if (data.ready) "JOGAR" else "IMPORTAR DADOS",
+                icon = if (data.ready) Icons.Rounded.PlayArrow else Icons.Rounded.FolderOpen,
+                enabled = import is ImportState.Idle,
+                modifier = Modifier.widthIn(min = 260.dp),
+            ) {
+                if (data.ready) state.play() else state.importData()
+            }
+
+            if (data.hasHellfire) {
+                Spacer(Modifier.height(16.dp))
+                SingleChoiceSegmentedButtonRow(Modifier.widthIn(max = 320.dp)) {
+                    GameEdition.entries.forEachIndexed { i, edition ->
+                        SegmentedButton(
+                            selected = settings.edition == edition,
+                            onClick = { state.update { it.copy(edition = edition) } },
+                            shape = SegmentedButtonDefaults.itemShape(i, GameEdition.entries.size),
+                        ) { Text(edition.label) }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(28.dp))
+
+            // Dados do jogo
+            NephalemCard(Modifier.widthIn(max = 560.dp).fillMaxWidth()) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Rounded.Storage, null, tint = Brand.Gold)
+                        Spacer(Modifier.width(12.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("Dados do jogo", style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                data.diabdat?.let { "${it.name} · ${it.length() / (1024 * 1024)} MB" }
+                                    ?: "O Nephalem precisa do DIABDAT.MPQ do seu Diablo original (CD ou GOG).",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        StatusPill(if (data.ready) "Pronto" else "Faltando", data.ready)
+                    }
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        StatusPill(if (data.hasHellfire) "Hellfire instalado" else "Hellfire opcional", data.hasHellfire)
+                        StatusPill("Filtro: ${settings.filter.label}", true)
+                        StatusPill(settings.renderScale.label, true)
+                    }
+                    when (val s = import) {
+                        is ImportState.Running -> {
+                            Text("Copiando arquivos…", style = MaterialTheme.typography.bodySmall)
+                            ProgressBar(s.progress ?: 0f, indeterminate = s.progress == null)
+                        }
+                        ImportState.Idle -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilledTonalButton(onClick = { state.importData() }) {
+                                Icon(Icons.Rounded.FolderOpen, null, Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                Text(if (data.ready) "Trocar / adicionar MPQ" else "Selecionar DIABDAT.MPQ")
+                            }
+                            if (state.platform.isDesktop) {
+                                TextButton(onClick = { state.platform.openFolder(state.platform.dataDir) }) { Text("Abrir pasta") }
+                            }
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(24.dp))
+        }
+    }
+}
