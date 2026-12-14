@@ -4,6 +4,10 @@
 
 <h1 align="center">Nephalem</h1>
 
+**Nephalem is a native port of Diablo (1996, PC) and its Hellfire expansion for Windows and
+Android, built from the [DevilutionX](https://github.com/diasurgical/DevilutionX) reconstructed
+source code (no emulation). Game data is not included.**
+
 <p align="center">
   Diablo e Hellfire no Windows e no Android, com launcher próprio, painel de trapaças,
   upscale AMD FSR 1.0 e atualização automática.<br/>
