@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.1
+- Android: o jogo agora vem com as traduções (português, espanhol e as demais); antes o APK
+  saía sem elas e o jogo ficava sempre em inglês.
+- O launcher passa o idioma escolhido ao jogo (--lang) no Android e no Windows.
+
 ## 1.2.0
 - Android: botão ITENS no topo da tela do jogo, ao lado do NEPHALEM, que liga e desliga os
   nomes dos itens no chão (o mesmo que segurar Alt no PC). Funciona também no multijogador.

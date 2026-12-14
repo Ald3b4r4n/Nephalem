@@ -20,6 +20,19 @@ val envKeystore = System.getenv("NEPHALEM_KEYSTORE_PATH")
 // O motor (CMake) grava aqui os assets que vão dentro do APK (devilutionx.mpq desempacotado).
 val engineAssets = layout.buildDirectory.dir("generated/engine-assets").get().asFile
 
+// Traduções do jogo (.gmo): o CMake do NDK não acha o gettext do host sozinho, e sem ele o
+// jogo no Android fica só em inglês. Usa NEPHALEM_GETTEXT_BIN ou o gettext do MSYS2.
+val gettextBin = listOfNotNull(System.getenv("NEPHALEM_GETTEXT_BIN"), "C:/msys64/ucrt64/bin", "/usr/bin", "/usr/local/bin")
+    .map(::File)
+    .firstOrNull { File(it, "msgfmt").isFile || File(it, "msgfmt.exe").isFile }
+val gettextArgs = gettextBin?.let { dir ->
+    val ext = if (File(dir, "msgfmt.exe").isFile) ".exe" else ""
+    listOf(
+        "-DGETTEXT_MSGFMT_EXECUTABLE=${File(dir, "msgfmt$ext").absolutePath.replace('\\', '/')}",
+        "-DGETTEXT_MSGMERGE_EXECUTABLE=${File(dir, "msgmerge$ext").absolutePath.replace('\\', '/')}",
+    )
+} ?: error("gettext (msgfmt) não encontrado: instale-o ou defina NEPHALEM_GETTEXT_BIN")
+
 android {
     // O namespace precisa ser o do motor: o código JNI procura as classes em org.diasurgical.devilutionx.
     namespace = "org.diasurgical.devilutionx"
@@ -42,7 +55,7 @@ android {
                 arguments += listOf(
                     "-DANDROID_STL=c++_static",
                     "-DNEPHALEM_ANDROID_ASSETS_DIR=${engineAssets.absolutePath.replace('\\', '/')}",
-                )
+                ) + gettextArgs
             }
         }
     }

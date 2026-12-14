@@ -118,6 +118,7 @@ class DesktopPlatform : Platform {
             "--config-dir", Paths.home.absolutePath,
             "--save-dir", Paths.saves.absolutePath,
             settings.edition.arg,
+            "--lang", settings.language.gameCode,
         )
         val process = ProcessBuilder(cmd).directory(dir).redirectErrorStream(true)
             .redirectOutput(File(Paths.home, "game.log")).start()

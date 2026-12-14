@@ -79,7 +79,7 @@ class MainActivity : ComponentActivity() {
 
         override fun launchGame(settings: GameSettings): Result<Unit> = runCatching {
             val intent = Intent(this@MainActivity, DevilutionXSDLActivity::class.java)
-                .putExtra(DevilutionXSDLActivity.EXTRA_ARGS, arrayOf(settings.edition.arg))
+                .putExtra(DevilutionXSDLActivity.EXTRA_ARGS, arrayOf(settings.edition.arg, "--lang", settings.language.gameCode))
             startActivity(intent)
         }
 
