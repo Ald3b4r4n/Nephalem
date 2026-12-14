@@ -68,7 +68,8 @@ No Android, o botão **ITENS** ao lado do NEPHALEM liga/desliga os nomes dos ite
 - **Jogador**: vida e mana infinitas, curar, +50.000 de ouro, subir de nível, atributos e magias
   no máximo, revelar o mapa, identificar tudo e pausar o jogo com o painel aberto.
 - **Warp**: vai para qualquer andar (Tristram, Catedral, Catacumbas, Cavernas, Inferno e, no
-  Hellfire, Colmeia e Cripta) e para os níveis de missão.
+  Hellfire, Colmeia e Cripta) e para os níveis de missão. Na cidade, leva direto para perto da
+  fonte, do Wirt ou da Adria.
 
 ### Gráficos
 Filtros na GPU (OpenGL / OpenGL ES 2) aplicados no momento da apresentação:

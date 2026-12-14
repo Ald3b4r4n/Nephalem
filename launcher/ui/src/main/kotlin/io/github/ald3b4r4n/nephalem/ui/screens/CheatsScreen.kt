@@ -119,13 +119,13 @@ fun CheatsScreen(state: AppState, wide: Boolean) {
                     Icons.Rounded.Map, "Warp", Color(0xFF7FB3FF),
                     tr(
                         "Teleporte para Tristram, qualquer andar da Catedral, Catacumbas, Cavernas e Inferno (e Colmeia/Cripta no Hellfire) " +
-                            "e para os níveis especiais de missão, como o Labirinto do Rei Leoric e o Covil do Arcebispo Lazarus.",
+                            "e para os níveis especiais de missão, como o Labirinto do Rei Leoric e o Covil do Arcebispo Lazarus. Na cidade: fonte, Wirt e Adria.",
                         "Teleport to Tristram, any floor of the Cathedral, Catacombs, Caves and Hell (and Hive/Crypt in Hellfire) " +
-                            "and to the special quest levels, such as King Leoric's Tomb and Archbishop Lazarus' Lair.",
+                            "and to the special quest levels, such as King Leoric's Tomb and Archbishop Lazarus' Lair. In town: fountain, Wirt and Adria.",
                         "Teletransporte a Tristram, cualquier piso de la Catedral, Catacumbas, Cavernas e Infierno (y Colmena/Cripta en Hellfire) " +
-                            "y a los niveles especiales de misión, como la Tumba del Rey Leoric y la Guarida del Arzobispo Lazarus.",
+                            "y a los niveles especiales de misión, como la Tumba del Rey Leoric y la Guarida del Arzobispo Lazarus. En la ciudad: fuente, Wirt y Adria.",
                     ),
-                    listOf(tr("16/24 andares", "16/24 floors", "16/24 pisos"), tr("Níveis de missão", "Quest levels", "Niveles de misión")),
+                    listOf(tr("16/24 andares", "16/24 floors", "16/24 pisos"), tr("Níveis de missão", "Quest levels", "Niveles de misión"), tr("Fonte · Wirt · Adria", "Fountain · Wirt · Adria", "Fuente · Wirt · Adria")),
                 ),
             )
             if (wide) {

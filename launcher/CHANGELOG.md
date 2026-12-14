@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.3.0
+- Painel de trapaças, aba Warp: destinos na cidade para perto da fonte, do Wirt e da Adria.
+- O warp para Tristram agora chega ao lado da fonte, no centro da cidade.
+
 ## 1.2.1
 - Android: o jogo agora vem com as traduções (português, espanhol e as demais); antes o APK
   saía sem elas e o jogo ficava sempre em inglês.

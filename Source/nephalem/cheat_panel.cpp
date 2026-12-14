@@ -6,7 +6,7 @@
  * Tabs:
  *  - Itens:   every base item, magic variant and unique item known by the game.
  *  - Jogador: infinite life/mana, gold, level, attributes, spells, map.
- *  - Warp:    every dungeon level and quest level.
+ *  - Warp:    every dungeon level and quest level, plus town spots (fountain, Wirt, Adria).
  */
 #include "nephalem/cheat_panel.hpp"
 
@@ -14,6 +14,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <random>
 #include <string>
 #include <string_view>
@@ -24,6 +25,7 @@
 #include "diablo.h"
 #include "engine/backbuffer_state.hpp"
 #include "engine/palette.h"
+#include "engine/path.h"
 #include "engine/random.hpp"
 #include "engine/rectangle.hpp"
 #include "engine/render/primitive_render.hpp"
@@ -42,6 +44,7 @@
 #include "quests.h"
 #include "spells.h"
 #include "tables/itemdat.h"
+#include "towners.h"
 #include "tables/questdat.hpp"
 #include "utils/display.h"
 #include "utils/is_of.hpp"
@@ -142,6 +145,8 @@ struct Button {
 bool PanelOpen = false;
 bool InfiniteLife = false;
 bool InfiniteMana = false;
+/** Town spot to move to once the player arrives in town (set by a town warp). */
+std::optional<_talker_id> PendingTownSpot;
 bool PauseWhileOpen = true;
 Tab CurrentTab = Tab::Items;
 ItemCategory CurrentCategory = ItemCategory::All;
@@ -176,6 +181,9 @@ constexpr int IdPause = 109;
 constexpr int IdIdentifyAll = 110;
 constexpr int IdWarpDungeonBase = 200; // + level (0..24)
 constexpr int IdWarpQuestBase = 300;   // + quest index
+constexpr int IdTownFountain = 400;
+constexpr int IdTownWirt = 401;
+constexpr int IdTownAdria = 402;
 
 std::vector<Button> Buttons;
 int ItemRowsVisible = 0;
@@ -526,11 +534,64 @@ std::string DungeonLevelName(int level)
 	return StrCat(Tr("Cripta ", "Crypt ", "Cripta "), level - 20);
 }
 
+bool InTown()
+{
+	return !setlevel && MyPlayer->isOnLevel(0);
+}
+
+/**
+ * Moves the player in town to the free tile in front of a towner
+ * (Cain stands by the fountain in the middle of town). Towners face south.
+ */
+bool TeleportToTowner(_talker_id type)
+{
+	Player &player = *MyPlayer;
+	const auto towner = std::find_if(Towners.begin(), Towners.end(), [type](const Towner &t) { return t._ttype == type; });
+	if (towner == Towners.end())
+		return false;
+	const std::optional<Point> destination = FindClosestValidPosition(
+	    [&player](Point target) { return PosOkPlayer(player, target); },
+	    towner->position + Displacement { 2, 2 }, 0, 6);
+	if (!destination)
+		return false;
+
+	ClrPlrPath(player);
+	player.destAction = ACTION_NONE;
+	dPlayer[player.position.tile.x][player.position.tile.y] = 0;
+	MarkWalkabilityChanged();
+	player.position.tile = *destination;
+	player.position.future = *destination;
+	player.position.old = *destination;
+	player.occupyTile(player.position.tile, false);
+	StartStand(player, Direction::North);
+	ViewPosition = player.position.tile;
+	RedrawEverything();
+	return true;
+}
+
+/** Goes to a towner: directly when already in town, otherwise after the town warp. */
+void WarpToTownSpot(_talker_id type)
+{
+	if (InTown()) {
+		CloseCheatPanel();
+		TeleportToTowner(type);
+		return;
+	}
+	PendingTownSpot = type;
+	CloseCheatPanel();
+	StartNewLvl(*MyPlayer, interface_mode::WM_DIABNEXTLVL, 0);
+}
+
 void WarpToDungeon(int level)
 {
 	Player &player = *MyPlayer;
 	if (level > MaxDungeonLevel())
 		return;
+	if (level == 0) {
+		// Town: arrive next to the fountain instead of at the stairs.
+		WarpToTownSpot(TOWN_STORY);
+		return;
+	}
 	if (!setlevel && player.isOnLevel(level)) {
 		SetStatus(Tr("Voc\xc3\xaa j\xc3\xa1 est\xc3\xa1 neste n\xc3\xadvel.", "You are already on this level.", "Ya est\xc3\xa1s en este nivel."));
 		return;
@@ -728,6 +789,14 @@ void DrawWarpTab(const Surface &out, Rectangle body)
 		DrawButton(out, { { body.position.x + col * (qbw + 4), y + row * (bh + 4) }, { qbw, bh } }, _(QuestLevelNames[quest._qslvl]), IdWarpQuestBase + q, here);
 		n++;
 	}
+	y += ((n + qcols - 1) / qcols) * (bh + 4) + 8;
+
+	DrawString(out, Tr("Cidade", "Town", "Ciudad"), { { body.position.x, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold });
+	y += 18;
+	const std::string_view townLabels[] = { Tr("Fonte", "Fountain", "Fuente"), "Wirt", "Adria" };
+	for (int t = 0; t < 3; t++) {
+		DrawButton(out, { { body.position.x + t * (qbw + 4), y }, { qbw, bh } }, townLabels[t], IdTownFountain + t);
+	}
 }
 
 void HandleButton(int id, bool alternate)
@@ -755,6 +824,10 @@ void HandleButton(int id, bool alternate)
 			SpawnUniqueItem(entry.index);
 		else
 			SpawnBaseItem(entry.index, alternate);
+		return;
+	}
+	if (id == IdTownFountain || id == IdTownWirt || id == IdTownAdria) {
+		WarpToTownSpot(id == IdTownWirt ? TOWN_PEGBOY : (id == IdTownAdria ? TOWN_WITCH : TOWN_STORY));
 		return;
 	}
 	if (id >= IdWarpQuestBase && id < IdWarpQuestBase + MAXQUESTS) {
@@ -920,6 +993,11 @@ void CheatsGameTick()
 	if (MyPlayer == nullptr || gbIsMultiplayer)
 		return;
 	Player &player = *MyPlayer;
+	if (PendingTownSpot && InTown() && player._pmode == PM_STAND) {
+		const _talker_id spot = *PendingTownSpot;
+		PendingTownSpot = std::nullopt;
+		TeleportToTowner(spot);
+	}
 	if (InfiniteLife && !player.hasNoLife() && player._pHitPoints < player._pMaxHP) {
 		player.RestoreFullLife();
 		RedrawComponent(PanelDrawComponent::Health);
