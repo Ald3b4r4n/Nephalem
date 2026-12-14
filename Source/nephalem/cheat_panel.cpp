@@ -36,7 +36,9 @@
 #include "levels/setmaps.h"
 #include "msg.h"
 #include "multi.h"
+#include "options.h"
 #include "player.h"
+#include "qol/itemlabels.h"
 #include "quests.h"
 #include "spells.h"
 #include "tables/itemdat.h"
@@ -192,6 +194,23 @@ Rectangle ToggleButtonRect()
 	const int h = 18;
 #endif
 	return { { (gnScreenWidth - w) / 2, 4 }, { w, h } };
+}
+
+/** Touch screens have no Alt key, so a button toggles the item names on the ground. */
+bool ShowItemLabelsButton()
+{
+#ifdef __ANDROID__
+	return gbRunGame && MyPlayer != nullptr;
+#else
+	return false;
+#endif
+}
+
+Rectangle ItemLabelsButtonRect()
+{
+	const Rectangle toggle = ToggleButtonRect();
+	const int gap = 8;
+	return { { toggle.position.x - gap - toggle.size.width, toggle.position.y }, toggle.size };
 }
 
 Rectangle PanelRect()
@@ -805,6 +824,11 @@ void HandleButton(int id, bool alternate)
 bool HandleClick(Point position, bool alternate)
 {
 	if (!PanelOpen) {
+		if (ShowItemLabelsButton() && ItemLabelsButtonRect().contains(position)) {
+			ToggleItemLabelHighlight();
+			RedrawEverything();
+			return true;
+		}
 		if (CheatsAllowed() && ToggleButtonRect().contains(position)) {
 			ToggleCheatPanel();
 			return true;
@@ -986,7 +1010,8 @@ bool CheatPanelHandleEvent(const SDL_Event &event)
 		return false;
 	case SDL_EVENT_FINGER_DOWN: {
 		const Point position = FingerToScreen(event.tfinger.x, event.tfinger.y);
-		if (!PanelOpen && !ToggleButtonRect().contains(position))
+		const bool onLabelsButton = ShowItemLabelsButton() && ItemLabelsButtonRect().contains(position);
+		if (!PanelOpen && !onLabelsButton && !(CheatsAllowed() && ToggleButtonRect().contains(position)))
 			return false;
 		FingerActive = true;
 		FingerDownTicks = SDL_GetTicks();
@@ -1030,8 +1055,22 @@ bool CheatPanelHandleEvent(const SDL_Event &event)
 	return false;
 }
 
+void DrawItemLabelsButton(const Surface &out)
+{
+	if (!ShowItemLabelsButton() || PanelOpen)
+		return;
+	const Rectangle rect = ItemLabelsButtonRect();
+	const bool on = *GetOptions().Gameplay.showItemLabels;
+	FillRect(out, rect.position.x, rect.position.y, rect.size.width, rect.size.height, on ? PAL16_YELLOW + 10 : PAL16_GRAY + 14);
+	DrawFrame(out, rect, on ? PAL16_YELLOW + 2 : PAL16_YELLOW + 6);
+	DrawString(out, Tr("ITENS", "ITEMS", "OBJETOS"), rect,
+	    TextRenderOptions { .flags = Font | (on ? UiFlags::ColorWhitegold : UiFlags::ColorGold) | UiFlags::AlignCenter | UiFlags::VerticalCenter });
+}
+
 void DrawCheatPanel(const Surface &out)
 {
+	DrawItemLabelsButton(out);
+
 	if (!CheatsAllowed()) {
 		if (PanelOpen)
 			CloseCheatPanel();

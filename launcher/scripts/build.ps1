@@ -57,7 +57,8 @@ try {
 	Pop-Location
 
 	Write-Host '==> Launcher (Gradle): Android + Windows' -ForegroundColor Cyan
-	$gradleArgs = @("-Pnephalem.version=$Version", '--console=plain')
+	# --no-daemon: um 'gradlew --stop' de outro projeto não derruba esta build.
+	$gradleArgs = @("-Pnephalem.version=$Version", '--console=plain', '--no-daemon')
 	& .\gradlew.bat @gradleArgs :core:test :android:assembleRelease :desktop:packageExe :desktop:packageMsi :desktop:createDistributable
 	if ($LASTEXITCODE -ne 0) { throw 'Falha na build do Gradle.' }
 

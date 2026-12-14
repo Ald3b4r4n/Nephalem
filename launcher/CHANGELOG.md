@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.2.0
+- Android: botão ITENS no topo da tela do jogo, ao lado do NEPHALEM, que liga e desliga os
+  nomes dos itens no chão (o mesmo que segurar Alt no PC). Funciona também no multijogador.
+
 ## 1.1.3
 - Windows: corrige "Failed loading SDL3 library" ao iniciar o jogo; o pacote agora inclui
   o SDL3.dll que o SDL2.dll (sdl2-compat) carrega.

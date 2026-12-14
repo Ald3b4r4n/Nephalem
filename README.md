@@ -57,6 +57,8 @@ Na página de [releases](https://github.com/Ald3b4r4n/Nephalem/releases/latest):
 ### Painel de trapaças (dentro do jogo, somente single player)
 Abra com **Insert** ou **F10**, ou toque/clique no botão **NEPHALEM** no topo central.
 **Tab** troca de aba e **Esc** fecha.
+No Android, o botão **ITENS** ao lado do NEPHALEM liga/desliga os nomes dos itens no chão
+(o mesmo que o **Alt** no PC); funciona também no multijogador.
 - **Itens**: todos os itens base e únicos do jogo, com busca e categorias. Clique para criar o
   item normal; clique direito (ou toque longo) para criar uma versão mágica.
 - **Jogador**: vida e mana infinitas, curar, +50.000 de ouro, subir de nível, atributos e magias

@@ -77,9 +77,9 @@ fun CheatsScreen(state: AppState, wide: Boolean) {
                                 )
                             } else {
                                 tr(
-                                    "Toque no botão NEPHALEM no topo central da tela. Toque longo em um item gera a versão mágica; arraste a lista para rolar.",
-                                    "Tap the NEPHALEM button at the top center of the screen. Long-press an item for the magic version; drag the list to scroll.",
-                                    "Toca el botón NEPHALEM arriba en el centro de la pantalla. Mantén pulsado un objeto para la versión mágica; arrastra la lista para desplazarte.",
+                                    "Toque no botão NEPHALEM no topo central da tela. Toque longo em um item gera a versão mágica; arraste a lista para rolar. O botão ITENS, ao lado, mostra os nomes dos itens no chão (como o Alt no PC).",
+                                    "Tap the NEPHALEM button at the top center of the screen. Long-press an item for the magic version; drag the list to scroll. The ITEMS button next to it shows item names on the ground (like Alt on PC).",
+                                    "Toca el botón NEPHALEM arriba en el centro de la pantalla. Mantén pulsado un objeto para la versión mágica; arrastra la lista para desplazarte. El botón OBJETOS, al lado, muestra los nombres de los objetos en el suelo (como Alt en PC).",
                                 )
                             },
                             style = MaterialTheme.typography.bodyMedium,
