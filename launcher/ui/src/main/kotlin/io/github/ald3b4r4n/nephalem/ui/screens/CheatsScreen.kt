@@ -19,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Backpack
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.Favorite
@@ -127,10 +128,24 @@ fun CheatsScreen(state: AppState, wide: Boolean) {
                     ),
                     listOf(tr("16/24 andares", "16/24 floors", "16/24 pisos"), tr("Níveis de missão", "Quest levels", "Niveles de misión"), tr("Fonte · Wirt · Adria", "Fountain · Wirt · Adria", "Fuente · Wirt · Adria")),
                 ),
+                Feature(
+                    Icons.Rounded.AutoStories, tr("Missões", "Quests", "Misiones"), Color(0xFFC79BFF),
+                    tr(
+                        "Veja o estado de cada missão e conceda, refaça, conclua ou resete quando quiser, inclusive as que o jogo " +
+                            "não sorteou para a sua partida. O andar da missão é gerado de novo quando preciso.",
+                        "See the state of every quest and grant, redo, complete or reset it whenever you like, including the ones the " +
+                            "game did not draw for your playthrough. The quest level is generated again when needed.",
+                        "Consulta el estado de cada misión y concédela, rehazla, complétala o reiníciala cuando quieras, incluso las que " +
+                            "el juego no sorteó para tu partida. El nivel de la misión se genera de nuevo si hace falta.",
+                    ),
+                    listOf(tr("Conceder", "Grant", "Conceder"), tr("Concluir", "Complete", "Completar"), tr("Resetar", "Reset", "Reiniciar")),
+                ),
             )
             if (wide) {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    cards.forEach { FeatureCard(it, Modifier.weight(1f)) }
+                cards.chunked(2).forEach { pair ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        pair.forEach { FeatureCard(it, Modifier.weight(1f)) }
+                    }
                 }
             } else {
                 cards.forEach { FeatureCard(it, Modifier.fillMaxWidth()) }

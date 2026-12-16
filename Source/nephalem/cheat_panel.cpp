@@ -7,6 +7,7 @@
  *  - Itens:   every base item, magic variant and unique item known by the game.
  *  - Jogador: infinite life/mana, gold, level, attributes, spells, map.
  *  - Warp:    every dungeon level and quest level, plus town spots (fountain, Wirt, Adria).
+ *  - Quests:  grant (or restart), complete and reset every quest.
  */
 #include "nephalem/cheat_panel.hpp"
 
@@ -18,11 +19,13 @@
 #include <random>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "automap.h"
 #include "control/control.hpp"
 #include "diablo.h"
+#include "diablo_msg.hpp"
 #include "engine/backbuffer_state.hpp"
 #include "engine/palette.h"
 #include "engine/path.h"
@@ -40,10 +43,12 @@
 #include "multi.h"
 #include "options.h"
 #include "player.h"
+#include "portal.h"
 #include "qol/itemlabels.h"
 #include "quests.h"
 #include "spells.h"
 #include "tables/itemdat.h"
+#include "tables/townerdat.hpp"
 #include "towners.h"
 #include "tables/questdat.hpp"
 #include "utils/display.h"
@@ -67,7 +72,10 @@ enum class Tab : uint8_t {
 	Items,
 	Player,
 	Warp,
+	Quests,
 };
+
+constexpr int TabCount = 4;
 
 enum class ItemCategory : uint8_t {
 	All,
@@ -125,7 +133,7 @@ std::string_view CategoryLabel(int category)
 	case 5:
 		return Tr("\xc3\x9anicos", "Uniques", "\xc3\x9anicos");
 	default:
-		return Tr("Miss\xc3\xa3o", "Quest", "Misi\xc3\xb3n");
+		return Tr("Itens de miss\xc3\xa3o", "Quest items", "Objetos de misi\xc3\xb3n");
 	}
 }
 
@@ -147,6 +155,18 @@ bool InfiniteLife = false;
 bool InfiniteMana = false;
 /** Town spot to move to once the player arrives in town (set by a town warp). */
 std::optional<_talker_id> PendingTownSpot;
+
+enum class QuestAction : uint8_t {
+	Grant,
+	Complete,
+	Reset,
+};
+constexpr int QuestActionCount = 3;
+
+/** Dungeon levels to generate again, applied on arrival in town (leaving a level marks it as visited). */
+std::vector<uint8_t> PendingLevelResets;
+/** Button that was pressed once and waits for a second press. */
+int ConfirmId = 0;
 bool PauseWhileOpen = true;
 Tab CurrentTab = Tab::Items;
 ItemCategory CurrentCategory = ItemCategory::All;
@@ -184,6 +204,7 @@ constexpr int IdWarpQuestBase = 300;   // + quest index
 constexpr int IdTownFountain = 400;
 constexpr int IdTownWirt = 401;
 constexpr int IdTownAdria = 402;
+constexpr int IdQuestBase = 500; // + quest index * QuestActionCount + QuestAction
 
 std::vector<Button> Buttons;
 int ItemRowsVisible = 0;
@@ -615,6 +636,323 @@ void WarpToQuest(int questIndex)
 }
 
 // ---------------------------------------------------------------------------
+// Quests
+// ---------------------------------------------------------------------------
+
+/** The quests that can be played in the current game. */
+std::vector<quest_id> PlayableQuests()
+{
+	std::vector<quest_id> quests;
+	if (gbIsSpawn || UseMultiplayerQuests())
+		return quests;
+	quests = { Q_BUTCHER, Q_PWATER, Q_SKELKING, Q_LTBANNER, Q_GARBUD, Q_ROCK, Q_BLOOD, Q_SCHAMB, Q_BLIND,
+		Q_ZHAR, Q_MUSHROOM, Q_ANVIL, Q_WARLORD, Q_VEIL, Q_BETRAYER, Q_DIABLO };
+	if (gbIsHellfire) {
+		quests.push_back(sgGameInitInfo.bCowQuest != 0 ? Q_JERSEY : Q_FARMER);
+		if (sgGameInitInfo.bTheoQuest != 0)
+			quests.push_back(Q_GIRL);
+		quests.insert(quests.end(), { Q_DEFILER, Q_GRAVE, Q_NAKRUL });
+	}
+	return quests;
+}
+
+/** Dungeon levels holding the monsters, objects and items of a quest. */
+std::vector<uint8_t> QuestLevels(quest_id id)
+{
+	switch (id) {
+	case Q_FARMER:
+	case Q_GRAVE:
+		return {}; // takes place in town
+	case Q_VEIL:
+		return { 14, 15 };
+	case Q_GIRL:
+		return { 19 };
+	case Q_JERSEY:
+		return { 19, 20 };
+	case Q_DIABLO:
+		return { 16 }; // the quest data names the level above
+	case Q_DEFILER:
+		return { 20 };
+	case Q_NAKRUL:
+		return { 21, 22, 23, 24 };
+	default:
+		return { QuestsData[id]._qdlvl };
+	}
+}
+
+/** Items that only make sense while the quest is in progress. */
+std::vector<_item_indexes> QuestItems(quest_id id)
+{
+	switch (id) {
+	case Q_ROCK:
+		return { IDI_ROCK };
+	case Q_MUSHROOM:
+		return { IDI_FUNGALTM, IDI_MUSHROOM, IDI_BRAIN, IDI_SPECELIX };
+	case Q_LTBANNER:
+		return { IDI_BANNER };
+	case Q_BLOOD:
+		return { IDI_BLDSTONE };
+	case Q_ANVIL:
+		return { IDI_ANVIL };
+	case Q_VEIL:
+		return { IDI_GLDNELIX };
+	case Q_BETRAYER:
+		return { IDI_LAZSTAFF };
+	case Q_GRAVE:
+		return { IDI_MAPOFDOOM };
+	case Q_FARMER:
+		return { IDI_RUNEBOMB };
+	case Q_JERSEY:
+		return { IDI_RUNEBOMB, IDI_BROWNSUIT, IDI_GREYSUIT };
+	case Q_GIRL:
+		return { IDI_THEODORE };
+	case Q_NAKRUL:
+		return { IDI_NOTE1, IDI_NOTE2, IDI_NOTE3, IDI_FULLNOTE };
+	default:
+		return {};
+	}
+}
+
+bool IsQuestDone(const Quest &quest)
+{
+	return IsAnyOf(quest._qactive, QUEST_DONE, QUEST_HIVE_DONE);
+}
+
+std::string_view QuestName(quest_id id)
+{
+	return _(QuestsData[id]._qlstr);
+}
+
+/** Puts a quest back to how a new game starts it, see InitQuests(). */
+void ResetQuestState(quest_id id)
+{
+	Quest &quest = Quests[id];
+	const QuestData &data = QuestsData[id];
+	quest._qlevel = data._qdlvl;
+	quest._qslvl = data._qslvl;
+	quest._qlvltype = data._qlvlt;
+	quest._qactive = QUEST_INIT;
+	quest._qvar1 = id == Q_LTBANNER ? 1 : 0;
+	quest._qvar2 = 0;
+	quest._qlog = false;
+	quest._qmsg = data._qdmsg;
+
+	if (id == Q_MUSHROOM) {
+		SetTownerQuestDialog(TOWN_HEALER, Q_MUSHROOM, TEXT_NONE);
+		SetTownerQuestDialog(TOWN_WITCH, Q_MUSHROOM, TEXT_MUSH9);
+	} else if (id == Q_BETRAYER && Quests[Q_DIABLO]._qactive == QUEST_ACTIVE) {
+		// The way to Diablo opens with the death of Lazarus.
+		ResetQuestState(Q_DIABLO);
+	} else if (id == Q_JERSEY) {
+		// The hive entrance follows the farmer quest in both variants.
+		ResetQuestState(Q_FARMER);
+	}
+	for (const _item_indexes item : QuestItems(id)) {
+		while (RemoveInventoryOrBeltItemById(*MyPlayer, item)) { }
+	}
+	CalcPlrInv(*MyPlayer, true);
+}
+
+/** Starts a quest the same way its quest giver does. */
+void StartQuest(quest_id id)
+{
+	Quest &quest = Quests[id];
+	quest._qactive = QUEST_ACTIVE;
+	quest._qlog = true;
+	switch (id) {
+	case Q_BUTCHER:
+		quest._qvar1 = 1;
+		break;
+	case Q_LTBANNER:
+	case Q_ROCK:
+	case Q_ANVIL:
+		quest._qvar2 = 1;
+		break;
+	case Q_SKELKING:
+		quest._qvar1 = 1;
+		quest._qvar2 = 1;
+		break;
+	case Q_MUSHROOM:
+		while (RemoveInventoryItemById(*MyPlayer, IDI_FUNGALTM)) { }
+		quest._qvar1 = QS_TOMEGIVEN;
+		break;
+	case Q_BETRAYER:
+		while (RemoveInventoryItemById(*MyPlayer, IDI_LAZSTAFF)) { }
+		quest._qvar1 = 2;
+		break;
+	case Q_FARMER:
+	case Q_JERSEY:
+		quest._qvar1 = 1;
+		SpawnBaseItem(IDI_RUNEBOMB, false);
+		break;
+	case Q_GRAVE:
+		quest._qvar1 = 1;
+		quest._qmsg = TEXT_GRAVE8;
+		SpawnBaseItem(IDI_MAPOFDOOM, false);
+		break;
+	case Q_GIRL:
+		quest._qvar1 = 1;
+		break;
+	default:
+		break;
+	}
+}
+
+/** Finishes a quest and hands over its fixed reward. */
+void FinishQuest(quest_id id)
+{
+	Quest &quest = Quests[id];
+	for (const _item_indexes item : QuestItems(id)) {
+		while (RemoveInventoryOrBeltItemById(*MyPlayer, item)) { }
+	}
+	CalcPlrInv(*MyPlayer, true);
+	quest._qactive = QUEST_DONE;
+	quest._qlog = true;
+	switch (id) {
+	case Q_BUTCHER:
+		SpawnUniqueItem(UITEM_CLEAVER);
+		break;
+	case Q_SKELKING:
+		quest._qvar1 = 1;
+		quest._qvar2 = 1; // Ogden still has his thanks to say
+		SpawnUniqueItem(UITEM_SKCROWN);
+		break;
+	case Q_LTBANNER:
+		quest._qvar1 = 3;
+		quest._qvar2 = 1;
+		SpawnUniqueItem(UITEM_HARCREST);
+		break;
+	case Q_ROCK:
+		quest._qvar2 = 1;
+		SpawnUniqueItem(UITEM_INFRARING);
+		break;
+	case Q_ANVIL:
+		quest._qvar2 = 1;
+		SpawnUniqueItem(UITEM_GRISWOLD);
+		break;
+	case Q_BLIND:
+		SpawnUniqueItem(UITEM_OPTAMULET);
+		break;
+	case Q_BLOOD:
+		SpawnUniqueItem(UITEM_ARMOFVAL);
+		break;
+	case Q_VEIL:
+		SpawnUniqueItem(UITEM_STEELVEIL);
+		break;
+	case Q_MUSHROOM:
+		quest._qvar1 = QS_BRAINGIVEN;
+		SpawnBaseItem(IDI_SPECELIX, false);
+		break;
+	case Q_SCHAMB: {
+		uint8_t &guardian = MyPlayer->_pSplLvl[static_cast<int8_t>(SpellID::Guardian)];
+		guardian = std::min<uint8_t>(guardian + 1, MaxSpellLevel);
+		MyPlayer->_pMemSpells |= GetSpellBitmask(SpellID::Guardian);
+		break;
+	}
+	case Q_BETRAYER:
+		quest._qvar1 = 7; // Cain tells about Diablo next
+		quest._qvar2 = 2;
+		if (!IsQuestDone(Quests[Q_DIABLO]))
+			Quests[Q_DIABLO]._qactive = QUEST_ACTIVE;
+		break;
+	case Q_DIABLO:
+		// Same unlock as killing Diablo, without ending the game.
+		MyPlayer->pDiabloKillLevel = std::max(MyPlayer->pDiabloKillLevel, static_cast<uint8_t>(sgGameInitInfo.nDifficulty + 1));
+		break;
+	case Q_JERSEY:
+		Quests[Q_FARMER]._qactive = QUEST_DONE; // opens the hive
+		SpawnUniqueItem(UITEM_BOVINE);
+		break;
+	default:
+		break; // Pepin and the farmer hand over their rewards themselves
+	}
+}
+
+/** Forgets a dungeon level so it is generated again, with or without the quest rooms. */
+void ForgetLevel(uint8_t level)
+{
+	MyPlayer->_pLvlVisited[level] = false;
+	LevelSeeds[level] = std::nullopt;
+}
+
+void ApplyPendingLevelResets()
+{
+	for (const uint8_t level : PendingLevelResets)
+		ForgetLevel(level);
+	PendingLevelResets.clear();
+}
+
+void RunQuestAction(quest_id id, QuestAction action)
+{
+	Quest &quest = Quests[id];
+	const quest_state before = quest._qactive;
+
+	// A quest decides the layout and the monsters of its level, so the level has to be generated again
+	// whenever the quest appears in the game or is played once more.
+	bool regenerate = false;
+	std::string_view message;
+	switch (action) {
+	case QuestAction::Grant:
+		if (before != QUEST_INIT) {
+			regenerate = true;
+			ResetQuestState(id);
+		}
+		StartQuest(id);
+		message = Tr("Miss\xc3\xa3o concedida: ", "Quest granted: ", "Misi\xc3\xb3n concedida: ");
+		break;
+	case QuestAction::Complete:
+		if (IsQuestDone(quest))
+			return;
+		if (before == QUEST_NOTAVAIL) {
+			regenerate = true;
+			ResetQuestState(id);
+		}
+		FinishQuest(id);
+		message = Tr("Miss\xc3\xa3o conclu\xc3\xad""da: ", "Quest completed: ", "Misi\xc3\xb3n completada: ");
+		break;
+	case QuestAction::Reset:
+		regenerate = true;
+		ResetQuestState(id);
+		message = Tr("Miss\xc3\xa3o resetada: ", "Quest reset: ", "Misi\xc3\xb3n reiniciada: ");
+		break;
+	}
+	const std::string text = StrCat(message, QuestName(id));
+
+	bool reload = InTown() && (regenerate || action == QuestAction::Complete); // towners and the fountain follow the quests
+	if (regenerate) {
+		const std::vector<uint8_t> levels = QuestLevels(id);
+		for (const uint8_t level : levels) {
+			ForgetLevel(level);
+			for (Portal &portal : Portals) {
+				if (portal.open && !portal.setlvl && portal.level == level)
+					portal.open = false;
+			}
+			if (setlevel || MyPlayer->isOnLevel(level))
+				reload = true;
+		}
+		if (quest._qslvl != SL_NONE) {
+			MyPlayer->_pSLvlVisited[quest._qslvl] = false;
+			for (Portal &portal : Portals) {
+				if (portal.open && portal.setlvl && portal.level == quest._qslvl)
+					portal.open = false;
+			}
+		}
+		if (reload)
+			PendingLevelResets.insert(PendingLevelResets.end(), levels.begin(), levels.end());
+	}
+
+	InitDiabloMsg(text);
+	SetStatus(text);
+	if (!reload)
+		return;
+
+	// Through town: rebuilds the town and leaves the level that is about to change.
+	PendingTownSpot = TOWN_STORY;
+	CloseCheatPanel();
+	StartNewLvl(*MyPlayer, interface_mode::WM_DIABNEXTLVL, 0);
+}
+
+// ---------------------------------------------------------------------------
 // Drawing helpers
 // ---------------------------------------------------------------------------
 
@@ -653,8 +991,12 @@ void DrawItemsTab(const Surface &out, Rectangle body)
 	int x = body.position.x;
 	int y = body.position.y;
 	const int catCount = static_cast<int>(ItemCategory::Count);
-	const int catWidth = (body.size.width - (catCount - 1) * 4) / catCount;
+	int labelsWidth = 0;
+	for (int c = 0; c < catCount; c++)
+		labelsWidth += GetLineWidth(CategoryLabel(c));
+	const int padding = std::max(0, (body.size.width - (catCount - 1) * 4 - labelsWidth) / catCount);
 	for (int c = 0; c < catCount; c++) {
+		const int catWidth = GetLineWidth(CategoryLabel(c)) + padding;
 		DrawButton(out, { { x, y }, { catWidth, 18 } }, CategoryLabel(c), IdCategoryBase + c, static_cast<int>(CurrentCategory) == c);
 		x += catWidth + 4;
 	}
@@ -799,14 +1141,94 @@ void DrawWarpTab(const Surface &out, Rectangle body)
 	}
 }
 
+void DrawQuestsTab(const Surface &out, Rectangle body)
+{
+	const std::vector<quest_id> quests = PlayableQuests();
+	int y = body.position.y;
+	if (quests.empty()) {
+		DrawString(out, Tr("Sem miss\xc3\xb5""es nesta vers\xc3\xa3o do jogo.", "No quests in this version of the game.", "Sin misiones en esta versi\xc3\xb3n del juego."), { { body.position.x, y }, { body.size.width, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorUiSilver });
+		return;
+	}
+
+	constexpr int RowHeight = 20;
+	ItemRowsVisible = std::max(1, (body.size.height - 18) / RowHeight);
+	const int maxScroll = std::max(0, static_cast<int>(quests.size()) - ItemRowsVisible);
+	Scroll = std::clamp(Scroll, 0, maxScroll);
+
+	const std::string_view actionLabels[] = { Tr("Conceder", "Grant", "Conceder"), Tr("Concluir", "Complete", "Completar"), Tr("Resetar", "Reset", "Reiniciar") };
+	const std::string_view againLabel = Tr("Refazer", "Redo", "Rehacer");
+	const std::string_view confirmLabel = Tr("Confirmar?", "Confirm?", "\xc2\xbf""Confirmar?");
+	const int bw = 78;
+	const int buttonsX = body.position.x + body.size.width - (QuestActionCount * (bw + 4) - 4);
+	const int stateWidth = 116;
+
+	for (int row = 0; row < ItemRowsVisible; row++) {
+		const int index = Scroll + row;
+		if (index >= static_cast<int>(quests.size()))
+			break;
+		const quest_id q = quests[index];
+		const Quest &quest = Quests[q];
+		std::string_view state;
+		UiFlags color;
+		if (quest._qactive == QUEST_NOTAVAIL) {
+			state = Tr("N\xc3\xa3o sorteada", "Not in game", "No sorteada");
+			color = UiFlags::ColorUiSilverDark;
+		} else if (IsQuestDone(quest)) {
+			state = Tr("Conclu\xc3\xad""da", "Completed", "Completada");
+			color = UiFlags::ColorBlue;
+		} else if (quest._qactive == QUEST_INIT) {
+			state = Tr("N\xc3\xa3o iniciada", "Not started", "Sin iniciar");
+			color = UiFlags::ColorWhite;
+		} else {
+			state = Tr("Em andamento", "In progress", "En curso");
+			color = UiFlags::ColorYellow;
+		}
+		if (row % 2 == 0)
+			DrawHalfTransparentRectTo(out, body.position.x, y, body.size.width, RowHeight - 1);
+		DrawString(out, QuestName(q), { { body.position.x + 4, y }, { buttonsX - stateWidth - body.position.x - 8, RowHeight - 1 } },
+		    TextRenderOptions { .flags = Font | UiFlags::ColorWhitegold | UiFlags::VerticalCenter });
+		DrawString(out, state, { { buttonsX - stateWidth, y }, { stateWidth - 4, RowHeight - 1 } },
+		    TextRenderOptions { .flags = Font | color | UiFlags::VerticalCenter });
+		for (int a = 0; a < QuestActionCount; a++) {
+			const auto action = static_cast<QuestAction>(a);
+			const int id = IdQuestBase + static_cast<int>(q) * QuestActionCount + a;
+			const bool enabled = action != QuestAction::Complete || !IsQuestDone(quest);
+			const bool again = action == QuestAction::Grant && IsNoneOf(quest._qactive, QUEST_NOTAVAIL, QUEST_INIT);
+			const std::string_view label = ConfirmId == id ? confirmLabel : (again ? againLabel : actionLabels[a]);
+			DrawButton(out, { { buttonsX + a * (bw + 4), y }, { bw, RowHeight - 2 } }, label, id, ConfirmId == id, enabled);
+		}
+		y += RowHeight;
+	}
+
+	if (maxScroll > 0) {
+		const int sy = body.position.y + body.size.height - 17;
+		DrawButton(out, { { body.position.x + body.size.width - 60, sy }, { 28, 17 } }, "-", IdScrollUp, false, Scroll > 0);
+		DrawButton(out, { { body.position.x + body.size.width - 28, sy }, { 28, 17 } }, "+", IdScrollDown, false, Scroll < maxScroll);
+	}
+	DrawString(out, Tr("O andar da miss\xc3\xa3o \xc3\xa9 gerado de novo quando preciso.", "The quest level is generated again when needed.", "El nivel de la misi\xc3\xb3n se genera de nuevo si hace falta."),
+	    { { body.position.x, body.position.y + body.size.height - 16 }, { body.size.width - 70, 16 } }, TextRenderOptions { .flags = Font | UiFlags::ColorUiSilverDark | UiFlags::VerticalCenter });
+}
+
 void HandleButton(int id, bool alternate)
 {
+	if (id >= IdQuestBase && id < IdQuestBase + MAXQUESTS * QuestActionCount) {
+		if (ConfirmId != id) {
+			ConfirmId = id;
+			return;
+		}
+		ConfirmId = 0;
+		const int offset = id - IdQuestBase;
+		RunQuestAction(static_cast<quest_id>(offset / QuestActionCount), static_cast<QuestAction>(offset % QuestActionCount));
+		return;
+	}
+	ConfirmId = 0;
 	if (id == IdClose) {
 		CloseCheatPanel();
 		return;
 	}
-	if (id >= IdTabBase && id < IdTabBase + 3) {
+	if (id >= IdTabBase && id < IdTabBase + TabCount) {
 		CurrentTab = static_cast<Tab>(id - IdTabBase);
+		Scroll = 0;
 		return;
 	}
 	if (id >= IdCategoryBase && id < IdCategoryBase + static_cast<int>(ItemCategory::Count)) {
@@ -969,6 +1391,7 @@ void ToggleCheatPanel()
 void CloseCheatPanel()
 {
 	PanelOpen = false;
+	ConfirmId = 0;
 	Buttons.clear();
 	RedrawEverything();
 }
@@ -994,6 +1417,7 @@ void CheatsGameTick()
 		return;
 	Player &player = *MyPlayer;
 	if (PendingTownSpot && InTown() && player._pmode == PM_STAND) {
+		ApplyPendingLevelResets();
 		const _talker_id spot = *PendingTownSpot;
 		PendingTownSpot = std::nullopt;
 		TeleportToTowner(spot);
@@ -1030,7 +1454,9 @@ bool CheatPanelHandleEvent(const SDL_Event &event)
 			return true;
 		}
 		if (key == SDLK_TAB) {
-			CurrentTab = static_cast<Tab>((static_cast<int>(CurrentTab) + 1) % 3);
+			CurrentTab = static_cast<Tab>((static_cast<int>(CurrentTab) + 1) % TabCount);
+			Scroll = 0;
+			ConfirmId = 0;
 			RedrawEverything();
 			return true;
 		}
@@ -1076,7 +1502,7 @@ bool CheatPanelHandleEvent(const SDL_Event &event)
 #if SDL_VERSION_ATLEAST(2, 0, 0)
 	case SDL_EVENT_MOUSE_WHEEL:
 		if (PanelOpen) {
-			if (CurrentTab == Tab::Items) {
+			if (IsAnyOf(CurrentTab, Tab::Items, Tab::Quests)) {
 				if (SDLC_EventWheelIntY(event) > 0)
 					Scroll = std::max(0, Scroll - 3);
 				else if (SDLC_EventWheelIntY(event) < 0)
@@ -1103,7 +1529,7 @@ bool CheatPanelHandleEvent(const SDL_Event &event)
 			return PanelOpen;
 		const Point position = FingerToScreen(event.tfinger.x, event.tfinger.y);
 		// Drag to scroll the item list.
-		if (PanelOpen && CurrentTab == Tab::Items) {
+		if (PanelOpen && IsAnyOf(CurrentTab, Tab::Items, Tab::Quests)) {
 			const int dy = position.y - FingerDownPos.y;
 			if (std::abs(dy) >= LineHeight) {
 				Scroll = std::max(0, Scroll - dy / LineHeight);
@@ -1182,10 +1608,10 @@ void DrawCheatPanel(const Surface &out)
 	DrawButton(out, { { header.position.x + header.size.width - 22, header.position.y + 2 }, { 18, 18 } }, "X", IdClose);
 
 	// Tabs
-	const std::string_view TabLabels[] = { Tr("Itens", "Items", "Objetos"), Tr("Jogador", "Player", "Jugador"), "Warp" };
+	const std::string_view TabLabels[] = { Tr("Itens", "Items", "Objetos"), Tr("Jogador", "Player", "Jugador"), "Warp", Tr("Miss\xc3\xb5""es", "Quests", "Misiones") };
 	const int tabY = header.position.y + header.size.height + 6;
-	const int tabW = (panel.size.width - 16 - 8) / 3;
-	for (int t = 0; t < 3; t++) {
+	const int tabW = (panel.size.width - 16 - (TabCount - 1) * 4) / TabCount;
+	for (int t = 0; t < TabCount; t++) {
 		DrawButton(out, { { panel.position.x + 8 + t * (tabW + 4), tabY }, { tabW, 20 } }, TabLabels[t], IdTabBase + t, static_cast<int>(CurrentTab) == t);
 	}
 
@@ -1199,6 +1625,9 @@ void DrawCheatPanel(const Surface &out)
 		break;
 	case Tab::Warp:
 		DrawWarpTab(out, body);
+		break;
+	case Tab::Quests:
+		DrawQuestsTab(out, body);
 		break;
 	}
 

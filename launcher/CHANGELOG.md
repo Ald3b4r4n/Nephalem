@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0
+- Painel de trapaças, nova aba Missões: conceder, refazer, concluir ou resetar cada missão,
+  inclusive as que não foram sorteadas na criação da partida.
+- A categoria "Missão" da aba Itens agora se chama "Itens de missão".
+
 ## 1.3.0
 - Painel de trapaças, aba Warp: destinos na cidade para perto da fonte, do Wirt e da Adria.
 - O warp para Tristram agora chega ao lado da fonte, no centro da cidade.

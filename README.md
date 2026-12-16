@@ -70,6 +70,9 @@ No Android, o botão **ITENS** ao lado do NEPHALEM liga/desliga os nomes dos ite
 - **Warp**: vai para qualquer andar (Tristram, Catedral, Catacumbas, Cavernas, Inferno e, no
   Hellfire, Colmeia e Cripta) e para os níveis de missão. Na cidade, leva direto para perto da
   fonte, do Wirt ou da Adria.
+- **Missões**: mostra o estado de cada missão e permite conceder (ou refazer), concluir e
+  resetar, inclusive as que o jogo não sorteou para a partida. Cada ação pede um segundo clique
+  para confirmar. Quando preciso, o andar da missão é gerado de novo, e o que estava nele se perde.
 
 ### Gráficos
 Filtros na GPU (OpenGL / OpenGL ES 2) aplicados no momento da apresentação:
